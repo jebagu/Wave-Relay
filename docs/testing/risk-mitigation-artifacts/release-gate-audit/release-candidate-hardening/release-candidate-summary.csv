@@ -1,0 +1,2 @@
+schema_version,generated_utc,production_preflight,local_qualification,full_suite,fixture_verify,realtime_guardrail,debug_build,release_build,callback_timing,invalid_input_sweep,public_release_label
+wave-relay-release-candidate-hardening-v1,2026-06-15T07:20:43Z,pass,pass,pass,pass,pass,pass,pass,pass,pass,not-assigned

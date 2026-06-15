@@ -7,7 +7,7 @@ cd "$ROOT"
 targets=()
 while IFS= read -r target; do
   targets+=("$target")
-done < <(find . \( -path '*/Builds/MacOSX/*.xcworkspace' -o -path '*/Builds/MacOSX/*.xcodeproj' \) -print | sort)
+done < <(find . \( -path '*/Builds/MacOSX/*.xcworkspace' -o -path '*/Builds/MacOSX/*.xcodeproj' \) ! -path '*.xcodeproj/*' -print | sort)
 
 if [[ "${#targets[@]}" -eq 0 ]]; then
   echo "ERROR: No Xcode workspace or project found under */Builds/MacOSX/*." >&2
@@ -24,6 +24,19 @@ fi
 target="${targets[0]}"
 project_name="$(basename "$ROOT" | tr -cd '[:alnum:]_-')"
 derived_data="${DERIVED_DATA:-/private/tmp/codex-${project_name}-DerivedData}"
+build_number="${WAVE_RELAY_BUILD_NUMBER:-debug-$(date -u +%Y%m%d%H%M%S)}"
+generated_dir="Builds/MacOSX/build/generated"
+generated_header="${generated_dir}/WaveRelayGeneratedBuildInfo.h"
+
+mkdir -p "$generated_dir"
+cat > "$generated_header" <<EOF
+#pragma once
+
+#define WAVE_RELAY_BUILD_NUMBER "${build_number}"
+#define WAVE_RELAY_BUILD_CONFIGURATION "Debug"
+EOF
+
+echo "Wave Relay build number: ${build_number} (Debug)"
 
 if [[ "$target" == *.xcworkspace ]]; then
   container_flag="-workspace"
@@ -31,7 +44,7 @@ else
   container_flag="-project"
 fi
 
-list_json="$(mktemp /tmp/wave-relay-xcodebuild-list.XXXXXX.json)"
+list_json="$(mktemp /tmp/wave-relay-xcodebuild-list.XXXXXX)"
 xcodebuild -list -json "$container_flag" "$target" > "$list_json"
 
 schemes_text="$(python3 - "$list_json" <<'PY'

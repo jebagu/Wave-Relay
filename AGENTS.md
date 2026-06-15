@@ -21,7 +21,8 @@ This is a JUCE real-time audio project seed for Wave Relay.
 - If new C++ files are added, keep the `.jucer` file and `Builds/MacOSX` project consistent.
 - Prefer using Projucer resave if available.
 - Do not implement large rewrites. Prefer small, reviewable steps.
-- This checkout currently has no `.jucer`, generated Xcode project, or implementation source files. Treat audio implementation as blocked until the JUCE project has been generated or imported.
+- This checkout has a Projucer-owned JUCE app at `WaveRelay.jucer`, generated Xcode files under `Builds/MacOSX`, app ownership in `Source/Main.cpp`, a callback host in `Source/WaveRelayAudioComponent.*`, and a silence-only realtime kernel in `Source/rt/AudioKernel.*`.
+- Treat product audio beyond silence output as blocked until the relevant milestone adds a Reuse Decision, registry update, tests, and callback-safety audit.
 
 ## Projucer Resave
 
@@ -41,6 +42,21 @@ open -n -W -F \
 
 - After any Projucer resave, inspect `git diff --stat` before building or committing.
 - No Projucer resave is required for README-only `Source/rt` and `Source/ui` folder setup.
+
+## Build And Guardrail Scripts
+
+- Debug build: `scripts/build_debug_macos.sh`.
+- Release build: `scripts/build_release_macos.sh`.
+- Test harness: `scripts/run_tests.sh`.
+- Fixture generator placeholder: `scripts/generate_test_fixtures.sh`.
+- Realtime guardrail: `scripts/check_rt_audio.sh`.
+- Generated build products under `Builds/MacOSX/build/` are ignored.
+
+## App Launch Discipline
+
+- If Codex launches Wave Relay for the user, first kill every older running `Wave Relay` process from this checkout, then launch exactly one fresh app instance.
+- Before launch, confirm the build number that should appear in the GUI. Script-built apps display `v<version> build <build-number> (<configuration>)`; the build scripts print that same build number before invoking Xcode.
+- After launch, verify the running `Wave Relay` process list and report the surviving PID and build number.
 
 ## Real-Time Audio Rules
 
@@ -269,3 +285,11 @@ When finishing any audio-related task, Codex must report:
 - State whether the build passed.
 - State whether the real-time guardrail script passed.
 - Mention any uncertainty or anything not verified.
+
+## Work Slice Closeout
+
+- End every work slice with a short closeout that says: `Just finished prompt X`.
+- Include what the human should test next.
+- Give clear human test instructions: what to do, what to look for, and what would count as a problem.
+- State the next slice as: `Next work slice is Y of Z`.
+- State the total number of slices as: `Total slices: Z`.

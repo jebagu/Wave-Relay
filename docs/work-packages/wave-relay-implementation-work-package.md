@@ -414,6 +414,10 @@ Each milestone below must be executed as a small future Codex task. Do not combi
 
 ### Phase 0: Documentation And Safety Scaffolding Only
 
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 0, when planning or closing this phase. That guide adds objective documentation and guardrail evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
+
 #### Milestone 0.1: Locate PRD And Supporting Docs
 
 Purpose: verify the current source documents and prove no implementation is being attempted.
@@ -560,6 +564,10 @@ Stop conditions:
 
 ### Phase 1: Build And Guardrail Infrastructure
 
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 1, when planning or closing this phase. That guide adds objective build, test-runner, fixture-runner, and guardrail evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
+
 #### Milestones 1.1 Through 1.7
 
 Purpose: make build/test/guardrail execution boring before product code.
@@ -626,6 +634,10 @@ Stop conditions:
 
 ### Phase 2: Minimal Audio Kernel With Silence Only
 
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 2, when planning or closing this phase. That guide adds objective silence-output, callback-stress, timing, allocation, and blocking evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
+
 #### Milestones 2.1 Through 2.5
 
 Purpose: create the first callback boundary and output silence only.
@@ -683,6 +695,10 @@ Stop conditions:
 - Callback does more than silence delegation.
 
 ### Phase 3: Device Enumeration And Output Status
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 3, when planning or closing this phase. That guide adds objective device-fact, channel-count, proof-lane, and callback-boundary evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 3.1 Through 3.6
 
@@ -744,6 +760,10 @@ Stop conditions:
 
 ### Phase 4: Internal Test Signal And Channel-Walk Foundation
 
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 4, when planning or closing this phase. That guide adds objective channel-walk identity, inactive-channel silence, level, and callback-safety evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
+
 #### Milestones 4.1 Through 4.5
 
 Purpose: add deterministic test signals for routing proof, not production features.
@@ -802,6 +822,10 @@ Stop conditions:
 
 ### Phase 5: Fixture Generation
 
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 5, when planning or closing this phase. That guide adds objective fixture-manifest, deterministic-generation, per-channel-stat, and expected-failure evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
+
 #### Milestones 5.1 Through 5.6
 
 Purpose: create deterministic test assets outside runtime paths.
@@ -858,6 +882,10 @@ Stop conditions:
 - Fixture files are too large for repo without approval.
 
 ### Phase 6: Source Loading And Validation, No Playback Yet
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 6, when planning or closing this phase. That guide adds objective source-validation, negative-fixture, metadata-discovery, and callback-reachability evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 6.1 Through 6.8
 
@@ -921,6 +949,10 @@ Stop conditions:
 
 ### Phase 7: Playback Preparation And Buffer Architecture
 
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 7, when planning or closing this phase. That guide adds objective prepared-state, seek/reset, underrun-to-silence, ownership, and architecture-boundary evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
+
 #### Milestones 7.1 Through 7.6
 
 Purpose: decide prepared playback architecture before user-file playback.
@@ -976,7 +1008,21 @@ Stop conditions:
 - Custom buffer/queue proposed without approval.
 - Ownership is unclear.
 
+Execution note, 2026-06-14:
+
+- Completed Phase 7 as playback-preparation architecture only.
+- Added tested value-state preparation in `Source/ui/PlaybackPreparation.*`.
+- Chose future JUCE `AudioFormatReaderSource`, `AudioTransportSource`, `BufferingAudioSource`, and `TimeSliceThread`.
+- Did not add custom transport, ring buffer, lock-free queue, callback reader pull, or audible playback.
+- Documented the decision in `docs/rt/adr/0007-juce-playback-preparation-architecture.md`.
+- Updated `docs/rt/audio_surface_registry.md`, `docs/rt/thread_map.md`, and `docs/rt/first_setup_verification.md`.
+- Verified with tests, fixture verify, realtime guardrail, callback audits, Debug build, and Release build.
+
 ### Phase 8: 1:1 Playback For First 32 Channels
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 8, when planning or closing this phase. That guide adds objective 32-channel identity, 33-channel ignore, unused-output silence, insufficient-device block, and optional virtual-device capture evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 8.1 Through 8.6
 
@@ -1037,7 +1083,21 @@ Stop conditions:
 - Meter movement treated as physical proof.
 - Playback runs when device output count is insufficient.
 
+Execution note, 2026-06-14:
+
+- Completed Phase 8 as a bounded prepared-source 1:1 router.
+- Added `Source/rt/PlaybackEngine.*` and callback delegation from `WaveRelayAudioComponent::getNextAudioBlock`.
+- Added tests for 32-channel mapping, 33-channel ignore behavior, insufficient-output blocking, start/stop/seek behavior, and oversized-block silence.
+- Did not add UI file loading, file-backed user playback, custom decoder, hidden remap, hidden gain, or physical Sonic Sphere proof.
+- Left `AudioFormatReaderSource`, `BufferingAudioSource`, and `AudioTransportSource` unapproved for user-file callback playback until a later source-handoff audit resolves file I/O, locks, and underrun behavior.
+- Documented the decision in `docs/rt/adr/0008-bounded-one-to-one-playback-router.md`.
+- Updated `docs/rt/audio_surface_registry.md`, `docs/rt/thread_map.md`, and `docs/rt/first_setup_verification.md`.
+
 ### Phase 9: Always-Visible Meters
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 9, when planning or closing this phase. That guide adds objective meter-correctness, mono-meter above-32 contribution, clip/non-finite, UI polling, and meter-proof-boundary evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 9.1 Through 9.8
 
@@ -1098,7 +1158,20 @@ Stop conditions:
 - Meter publication allocates or locks.
 - UI calls are callback reachable.
 
+Execution note, 2026-06-14:
+
+- Added `MeterHandoff` fixed latest-value atomics for 32-channel program peaks, mono downmix peak, clip counts, non-finite counts, and sequence.
+- `PlaybackEngine` publishes silence meter state for blocked/stopped paths and latest stats after successful 1:1 routing.
+- Mono meter scans readable prepared-source scratch channels, so source channels above CH032 can affect mono monitoring without routing to program output.
+- Added always-visible UI meter text through `MeterDisplayModel` and message-thread timer polling.
+- Added `MeterHandoffTest` and `MeterDisplayModelTest`.
+- Added ADR 0009 and updated `AUD-005` plus thread ownership docs.
+
 ### Phase 10: Mono Downmix Playback Mode
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 10, when planning or closing this phase. That guide adds objective mono/stereo/32/33-plus downmix, output-channel silence, not-bit-perfect, and callback-safety evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 10.1 Through 10.5
 
@@ -1158,7 +1231,19 @@ Stop conditions:
 - Downmix omits above-32 channels without explicit reason.
 - Stereo downmix appears.
 
+Execution note, 2026-06-14:
+
+- Added `PlaybackOutputMode` with default 1:1 and outside-callback mono monitor configuration.
+- Mono monitor mode sums all finite readable prepared-source scratch channels, including channels above CH032, into output channel 1 only.
+- Output channels above channel 1 stay silent in mono monitor mode; no stereo downmix, hidden normalization, bass management, SRC, or volume smoothing was added.
+- Added `PlaybackEngineMonoDownmixTest` for mono, stereo, 32-channel, and 33-channel sources.
+- Updated UI status text, ADR 0010, `AUD-012`, thread map, and audit notes.
+
 ### Phase 11: Global Volume And Bit-Perfect/SRC Indicators
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 11, when planning or closing this phase. That guide adds objective bit-perfect truth-table, gain-smoothing, SRC-status, post-gain-meter, and callback-safety evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 11.1 Through 11.8
 
@@ -1218,7 +1303,21 @@ Stop conditions:
 - Bit-perfect status can lie.
 - Any custom SRC appears.
 
+Execution note, 2026-06-14:
+
+- Added JUCE `SmoothedValue` master-gain smoothing in `PlaybackEngine`.
+- Added atomic outside-callback master-gain target handoff and a UI master-volume slider.
+- Added `PlaybackStatusModel` for UI-side bit-perfect/SRC/status truth.
+- Bit-perfect is true only for prepared, 1:1, native-rate, unity-volume playback with no active SRC.
+- Mono monitor mode, non-unity volume, SRC ON, and SRC unavailable mismatch are not bit-perfect.
+- Added `PlaybackEngineVolumeTest` and `PlaybackStatusModelTest`.
+- Added ADR 0011 and `AUD-013`.
+
 ### Phase 12: Basic Metadata And Sidecar Read-Only Support
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 12, when planning or closing this phase. That guide adds objective sidecar-parse, invalid-sidecar, unknown-field, album-art-placeholder, routing-non-mutation, and callback-boundary evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 12.1 Through 12.9
 
@@ -1279,7 +1378,23 @@ Stop conditions:
 - Parser dependency license is unclear.
 - Sidecar changes production routing silently.
 
+Execution note, 2026-06-14:
+
+- Added `MetadataSidecar` for UI-side JSON/XML/YAML sidecar parsing and display-only metadata summaries.
+- JSON uses JUCE `JSON`; XML uses JUCE `XmlDocument`; YAML is limited to flat read-only `key: value` display fields.
+- No external parser dependency was added.
+- Album art remains a path reference; missing art displays a placeholder warning and no image decode is attempted.
+- Unknown fields are tolerated and counted.
+- Channel labels display but do not write into `PlaybackPreparation` or `PlaybackEngine`.
+- Added a visible metadata status area to the app; no source-selection workflow exists yet.
+- Added `MetadataSidecarTest` for valid JSON/XML/YAML, invalid JSON warning, unknown-field tolerance, missing sidecar, missing album-art placeholder, channel-label display, and 1:1 routing non-mutation.
+- Added ADR 0012 and `AUD-014`.
+
 ### Phase 13: UI Composition And Figma-Informed Layout
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 13, when planning or closing this phase. That guide adds objective UI-state, smoke-launch, always-visible-meter, warning-state, timer-polling, and UI/audio-boundary evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 13.1 Through 13.7
 
@@ -1339,7 +1454,21 @@ Stop conditions:
 - UI can call callback-owned state unsafely.
 - Meters become optional/hidden.
 
+Completed Phase 13 implementation note:
+
+- Added a Figma prototype brief for the current one-window utility shell.
+- Reworked the JUCE app surface into Output Device, Playback Truth, Source Metadata, Warnings, and Meters panels.
+- Kept the 32-channel program meter and mono downmix meter in the primary window.
+- Added model-visible warning strings for insufficient outputs, missing hardware proof, no prepared source, and SRC/not-bit-perfect states.
+- Added a model-owned 20 Hz meter display polling contract.
+- Updated tests for warning visibility, always-visible meter text, and timer polling cadence.
+- Updated `AUD-015` and the thread map for the UI/audio boundary.
+
 ### Phase 14: Validation Report And CSV-First Diagnostics
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 14, when planning or closing this phase. That guide adds objective CSV schema, escaping, snapshot-source, proof-lane, and callback-boundary evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 14.1 Through 14.5
 
@@ -1393,7 +1522,21 @@ Stop conditions:
 
 - Report data requires callback synchronization that can block.
 
+Completed Phase 14 implementation note:
+
+- Added `ValidationReport` as a UI-side/non-realtime snapshot-to-CSV model.
+- Added stable v1 CSV headers, quote escaping, proof-lane labels, source/device/playback/metadata fields, and hardware-proof warnings.
+- Added `ValidationReportTest` for schema stability, escaping, required fields, proof lanes, and no `Speaker-proven` claim.
+- Added `docs/testing/validation-report-schema.md` and `docs/testing/validation-report-sample.csv`.
+- Added a `Copy CSV report` UI command that copies the current non-realtime snapshot to the clipboard.
+- Updated `AUD-016`, `thread_map.md`, and `Source/ui/README.md`.
+- Did not add file-save UI in the callback-host component; file-save export remains deferred to a future non-callback-adjacent UI component.
+
 ### Phase 15: Local Multichannel Qualification
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 15, when planning or closing this phase. That guide adds objective local-monitor, BlackHole/virtual-device capture, channel-identity, inactive-channel silence, and proof-lane evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 15.1 Through 15.7
 
@@ -1449,7 +1592,18 @@ Stop conditions:
 
 - Results overstate hardware proof.
 
+Completed Phase 15 implementation note:
+
+- Added `scripts/run_local_qualification.sh` to run the full headless/unit suite, fixture verification, realtime guardrail, and Core Audio device snapshot capture outside the app process.
+- Added `docs/testing/local-multichannel-qualification.md` to define the runner artifacts, proof lanes, label rules, manual checklist, and CSV schema.
+- The runner records exact BlackHole/DVS availability notes and keeps `Local-ready`, `Multichannel-ready`, Dante routing, and speaker proof as `not claimed` unless the required external evidence is attached.
+- No callback behavior, capture engine, CoreAudio backend abstraction, Dante integration, or physical Sonic Sphere proof claim was added.
+
 ### Phase 16: Manual Dante/Sonic Sphere Production Gate
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 16, when planning or closing this phase. That guide adds objective automated preflight, Dante route-export, channel-walk, soak, and physical/capture proof-lane evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 16.1 Through 16.8
 
@@ -1516,7 +1670,19 @@ Stop conditions:
 - channel identity mismatch.
 - physical/capture proof unavailable.
 
+Completed Phase 16 implementation note:
+
+- Added `scripts/run_production_preflight.sh` to build a production preflight packet from local qualification, Debug build, Release build, guardrails, fixture verification, and Core Audio device snapshotting.
+- Added `docs/testing/dante-sonic-sphere-production-gate.md` to define `Dante-ready` and `Speaker-proven` evidence requirements, stop conditions, and label rules.
+- The preflight generates a production result template for Dante Controller route export, channel-walk proof, physical/capture evidence, and 30-minute soak results.
+- The preflight explicitly keeps `Dante-ready`, `Dante-routed`, and `Speaker-proven` as `not claimed`.
+- No callback behavior, Dante automation, capture engine, route export automation, network inspection, or physical Sonic Sphere proof inference was added.
+
 ### Phase 17: Release Candidate Hardening
+
+Objective test-plan note:
+
+- Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 17, when planning or closing this phase. That guide adds objective full-suite, fixture, guardrail, callback timing, allocation/blocking, soak, memory-growth, device, and release-label evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
 
 #### Milestones 17.1 Through 17.8
 
@@ -1570,6 +1736,15 @@ Stop conditions:
 - Any unresolved callback-safety uncertainty.
 - Any unverified production claim.
 
+Completed Phase 17 implementation note:
+
+- Added `tests/rt/PlaybackEngineHardeningTest.cpp` to exercise existing prepared-source 1:1 and mono monitor render loops in memory and report average render time plus resident-memory observations.
+- Added the hardening test to `scripts/run_tests.sh`.
+- Added `scripts/run_release_candidate_hardening.sh` to compose production preflight, local qualification, full suite, fixture verification, realtime guardrail, Debug build, Release build, and release-candidate artifacts.
+- Added `docs/testing/release-candidate-hardening.md` to document evidence, release-label rules, known manual gaps, and stop conditions.
+- The generated hardening report keeps the public release label `not assigned` because user-file playback, transport UI, local monitor proof, virtual-device capture, Dante proof, and speaker proof are not all present.
+- No product feature, transport, capture engine, device-selection flow, custom timing framework, or runtime dependency was added.
+
 ## 13. Release Gates
 
 Basic release can be called acceptable only when:
@@ -1600,6 +1775,14 @@ Basic release can be called acceptable only when:
 - callback passes guardrails
 - UI stays responsive during load/playback
 - unsupported sources fail clearly and do not crash
+
+Completed release-gate audit implementation note:
+
+- Added `scripts/run_release_gate_audit.sh` to run the release-candidate hardening bundle and generate a basic release-gate matrix.
+- Added `docs/testing/basic-release-gate-audit.md` to document the audit, proof-lane rules, expected blocked gates, and stop conditions.
+- The generated audit keeps the public release label unassigned and reports the current evidence label as `Headless-buffer-proven`.
+- The audit explicitly blocks a basic user playback release while UI file loading, runtime user-file playback, output-mode switching, device selection, expanded metadata tray, local monitor evidence, virtual-device capture, Dante route proof, and Sonic Sphere physical proof are absent.
+- No playback behavior, capture engine, device-selection UI, custom SRC, custom transport, custom CoreAudio backend, or dependency was added.
 
 ## 14. Manual Dante/Sonic Sphere Production Gate
 
@@ -1645,6 +1828,14 @@ Minimum evidence for Speaker-proven:
 - Risk: parser/dependency licenses are unclear. Mitigation: dependency review before YAML/XML/libsndfile/external SRC adoption.
 - Risk: late feature additions destabilize release. Mitigation: release candidate phase is hardening only.
 
+Completed risks-and-mitigations audit implementation note:
+
+- Added `scripts/run_risk_mitigation_audit.sh` to run the basic release-gate audit and generate a risk-control matrix.
+- Added `docs/testing/risk-mitigation-audit.md` to document evidence sources, classification rules, expected current result, and stop conditions.
+- The generated audit keeps the public release label unassigned and classifies each section 15 risk as controlled, active-watch, or blocked-by-missing-runtime-proof.
+- The audit explicitly keeps runtime release readiness blocked by missing user playback workflow, device-selection UI, UI smoke, local monitor proof, virtual-device capture, Dante route proof, and Sonic Sphere physical proof.
+- No runtime audio behavior, playback feature, proof-lane weakening, parser dependency, custom SRC, custom transport, custom CoreAudio backend, Dante automation, capture engine, or release-label assignment was added.
+
 ## 16. Codex Execution Rules
 
 For every future milestone:
@@ -1664,3 +1855,11 @@ For every future milestone:
 13. Report files changed, registry entries, reuse decision, JUCE/external libraries, real-time impact, callback-safety status, dependency/license status, tests, guardrails, and uncertainties.
 
 Do not continue to a later milestone just because the current one is easy. The point of this package is to keep Wave Relay boring, reliable, inspectable, and safe.
+
+Completed Codex execution-rules audit implementation note:
+
+- Added `scripts/run_codex_execution_rules_audit.sh` to run the risk-and-mitigation audit and generate a section 16 execution-rule matrix.
+- Added `docs/testing/codex-execution-rules-audit.md` to document evidence sources, expected current result, and stop conditions.
+- The generated audit keeps the public release label unassigned and marks each execution rule as passing only when a concrete evidence path exists.
+- The audit explicitly closes the current 20-slice work-package trail without implementing user playback, device selection, output-mode UI, virtual-device capture, Dante route proof, Sonic Sphere physical proof, or any future milestone.
+- No runtime audio behavior, product feature, weakened stop condition, parser dependency, custom SRC, custom transport, custom CoreAudio backend, Dante automation, capture engine, or release-label assignment was added.

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<JUCERPROJECT id="WvRly1" name="Wave Relay" projectType="guiapp" bundleIdentifier="com.sonicsphere.waverelay"
+              version="0.1.0" companyName="Sonic Sphere" companyCopyright="Sonic Sphere"
+              useAppConfig="0" addUsingNamespaceToJuceHeader="1" jucerFormatVersion="1">
+  <MAINGROUP id="WvRoot" name="Wave Relay">
+    <GROUP id="{F3E2B88D-56B5-45CF-A671-2F03D9C04847}" name="Source">
+      <FILE id="WvMain" name="Main.cpp" compile="1" resource="0" file="Source/Main.cpp"/>
+      <FILE id="WvAudH" name="WaveRelayAudioComponent.h" compile="0" resource="0"
+            file="Source/WaveRelayAudioComponent.h"/>
+      <FILE id="WvAudCpp" name="WaveRelayAudioComponent.cpp" compile="1" resource="0"
+            file="Source/WaveRelayAudioComponent.cpp"/>
+      <GROUP id="{0B68A4D9-C7DE-4B89-B859-D8172E927518}" name="rt">
+        <FILE id="WvRtKernelH" name="AudioKernel.h" compile="0" resource="0"
+              file="Source/rt/AudioKernel.h"/>
+        <FILE id="WvRtKernelCpp" name="AudioKernel.cpp" compile="1" resource="0"
+              file="Source/rt/AudioKernel.cpp"/>
+        <FILE id="WvRtPlaybackEngineH" name="PlaybackEngine.h" compile="0" resource="0"
+              file="Source/rt/PlaybackEngine.h"/>
+        <FILE id="WvRtPlaybackEngineCpp" name="PlaybackEngine.cpp" compile="1" resource="0"
+              file="Source/rt/PlaybackEngine.cpp"/>
+        <FILE id="WvRtMeterHandoffH" name="MeterHandoff.h" compile="0" resource="0"
+              file="Source/rt/MeterHandoff.h"/>
+        <FILE id="WvRtMeterHandoffCpp" name="MeterHandoff.cpp" compile="1" resource="0"
+              file="Source/rt/MeterHandoff.cpp"/>
+        <FILE id="WvRtInternalSignalH" name="InternalTestSignal.h" compile="0" resource="0"
+              file="Source/rt/InternalTestSignal.h"/>
+        <FILE id="WvRtInternalSignalCpp" name="InternalTestSignal.cpp" compile="1" resource="0"
+              file="Source/rt/InternalTestSignal.cpp"/>
+        <FILE id="WvRtReadme" name="README.md" compile="0" resource="0" file="Source/rt/README.md"/>
+      </GROUP>
+      <GROUP id="{9719C75C-98C4-4DD3-B174-0695444E6D0D}" name="ui">
+        <FILE id="WvUiDeviceModelH" name="DeviceStatusModel.h" compile="0" resource="0"
+              file="Source/ui/DeviceStatusModel.h"/>
+        <FILE id="WvUiDeviceModelCpp" name="DeviceStatusModel.cpp" compile="1" resource="0"
+              file="Source/ui/DeviceStatusModel.cpp"/>
+        <FILE id="WvUiSourceValidationH" name="SourceValidation.h" compile="0" resource="0"
+              file="Source/ui/SourceValidation.h"/>
+        <FILE id="WvUiSourceValidationCpp" name="SourceValidation.cpp" compile="1" resource="0"
+              file="Source/ui/SourceValidation.cpp"/>
+        <FILE id="WvUiPlaybackPrepH" name="PlaybackPreparation.h" compile="0" resource="0"
+              file="Source/ui/PlaybackPreparation.h"/>
+        <FILE id="WvUiPlaybackPrepCpp" name="PlaybackPreparation.cpp" compile="1" resource="0"
+              file="Source/ui/PlaybackPreparation.cpp"/>
+        <FILE id="WvUiMeterDisplayModelH" name="MeterDisplayModel.h" compile="0" resource="0"
+              file="Source/ui/MeterDisplayModel.h"/>
+        <FILE id="WvUiMeterDisplayModelCpp" name="MeterDisplayModel.cpp" compile="1" resource="0"
+              file="Source/ui/MeterDisplayModel.cpp"/>
+        <FILE id="WvUiPlaybackStatusModelH" name="PlaybackStatusModel.h" compile="0" resource="0"
+              file="Source/ui/PlaybackStatusModel.h"/>
+        <FILE id="WvUiPlaybackStatusModelCpp" name="PlaybackStatusModel.cpp" compile="1" resource="0"
+              file="Source/ui/PlaybackStatusModel.cpp"/>
+        <FILE id="WvUiMetadataSidecarH" name="MetadataSidecar.h" compile="0" resource="0"
+              file="Source/ui/MetadataSidecar.h"/>
+        <FILE id="WvUiMetadataSidecarCpp" name="MetadataSidecar.cpp" compile="1" resource="0"
+              file="Source/ui/MetadataSidecar.cpp"/>
+        <FILE id="WvUiValidationReportH" name="ValidationReport.h" compile="0" resource="0"
+              file="Source/ui/ValidationReport.h"/>
+        <FILE id="WvUiValidationReportCpp" name="ValidationReport.cpp" compile="1" resource="0"
+              file="Source/ui/ValidationReport.cpp"/>
+        <FILE id="WvUiReadme" name="README.md" compile="0" resource="0" file="Source/ui/README.md"/>
+      </GROUP>
+    </GROUP>
+  </MAINGROUP>
+  <EXPORTFORMATS>
+    <XCODE_MAC targetFolder="Builds/MacOSX" applicationCategory="public.app-category.music"
+               extraDefs="JUCE_SILENCE_XCODE_15_LINKER_WARNING=1" extraLinkerFlags="-Wl,-weak_reference_mismatches,weak">
+      <CONFIGURATIONS>
+        <CONFIGURATION name="Debug" isDebug="1" targetName="Wave Relay" recommendedWarnings="LLVM"/>
+        <CONFIGURATION name="Release" isDebug="0" targetName="Wave Relay" recommendedWarnings="LLVM"/>
+      </CONFIGURATIONS>
+      <MODULEPATHS>
+        <MODULEPATH id="juce_audio_basics" path="../../vibecode-JUCE/modules"/>
+        <MODULEPATH id="juce_audio_devices" path="../../vibecode-JUCE/modules"/>
+        <MODULEPATH id="juce_audio_formats" path="../../vibecode-JUCE/modules"/>
+        <MODULEPATH id="juce_core" path="../../vibecode-JUCE/modules"/>
+        <MODULEPATH id="juce_data_structures" path="../../vibecode-JUCE/modules"/>
+        <MODULEPATH id="juce_events" path="../../vibecode-JUCE/modules"/>
+        <MODULEPATH id="juce_graphics" path="../../vibecode-JUCE/modules"/>
+        <MODULEPATH id="juce_gui_basics" path="../../vibecode-JUCE/modules"/>
+      </MODULEPATHS>
+    </XCODE_MAC>
+  </EXPORTFORMATS>
+  <MODULES>
+    <MODULE id="juce_audio_basics" showAllCode="1"/>
+    <MODULE id="juce_audio_devices" showAllCode="1"/>
+    <MODULE id="juce_audio_formats" showAllCode="1"/>
+    <MODULE id="juce_core" showAllCode="1"/>
+    <MODULE id="juce_data_structures" showAllCode="1"/>
+    <MODULE id="juce_events" showAllCode="1"/>
+    <MODULE id="juce_graphics" showAllCode="1"/>
+    <MODULE id="juce_gui_basics" showAllCode="1"/>
+  </MODULES>
+  <JUCEOPTIONS/>
+</JUCERPROJECT>
