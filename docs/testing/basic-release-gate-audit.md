@@ -26,16 +26,16 @@ The audit then classifies each basic release gate as:
 
 ## Release Label Rules
 
-The audit keeps the public release label unassigned. It may reference `Headless-buffer-proven` for in-memory evidence, but it must not claim:
+The audit keeps the public release label unassigned. It may reference `Headless-buffer-proven` for in-memory evidence, `User-workflow-smoke-proven` for the current GUI smoke artifact, and `Local-monitor-human-reported` when `docs/testing/local-monitor-proof.md` exists, but it must not claim:
 
-- `Local-ready` without a dated local monitor human test.
+- `Local-ready` release labeling without exact local monitor device/build/source details.
 - `Multichannel-ready` without BlackHole 32/64 or equivalent capture proof.
 - `Dante-ready` without DVS/Dante Controller route and clock evidence.
 - `Speaker-proven` without physical speaker or trusted capture identity proof plus soak.
 
 ## Current Expected Result
 
-The expected current result is not releasable as a basic user playback release because the app still has no UI file loader, no runtime user-file playback, no output-mode UI switch, no device-selection UI, no expanded metadata tray, and no attached local/virtual/Dante/physical proof.
+The expected current result is not device-qualified for release because the app now has a user-facing source-open, runtime playback, transport, output-mode, device-status/selection, metadata, warning, and report workflow, but local/virtual/Dante/physical proof lanes still require matching external evidence.
 
 This is not a callback-safety failure. It is an evidence-boundary result.
 

@@ -37,6 +37,7 @@ struct MetadataSidecarResult final
     std::string path;
     std::string title;
     std::string artist;
+    std::string album;
     std::string notes;
     std::string albumArtPath;
     int declaredChannels = 0;
@@ -50,5 +51,6 @@ struct MetadataSidecarResult final
 
 MetadataSidecarResult readMetadataSidecar (const juce::File& sidecarFile);
 MetadataSidecarResult discoverAndReadMetadataSidecar (const juce::File& source);
+MetadataSidecarResult discoverAndReadMetadataSidecarPath (const std::string& sourcePath);
 std::string formatMetadataSidecarSummary (const MetadataSidecarResult& result);
 } // namespace wave_relay::ui

@@ -74,6 +74,15 @@ private:
     juce::Label title;
     juce::Label buildLabel;
     juce::Label status;
+    juce::GroupComponent transportRailPanel;
+    juce::Label albumArtPlaceholder;
+    juce::Label nowPlayingStatus;
+    juce::Label railWarningStatus;
+    juce::Label railMeterStatus;
+    juce::TabbedComponent workspaceTabs { juce::TabbedButtonBar::TabsAtTop };
+    juce::Component filesQueueTab;
+    juce::Component settingsTab;
+    juce::Component diagnosticsTab;
     juce::GroupComponent devicePanel;
     juce::GroupComponent sourcePanel;
     juce::GroupComponent playbackPanel;
@@ -81,6 +90,8 @@ private:
     juce::GroupComponent meterPanel;
     juce::GroupComponent warningPanel;
     juce::GroupComponent reportPanel;
+    juce::GroupComponent queuePanel;
+    juce::Label queueStatus;
     juce::ComboBox outputDeviceSelector;
     juce::Label deviceStatus;
     juce::TextButton openFileButton;

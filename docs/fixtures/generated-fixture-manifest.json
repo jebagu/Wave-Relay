@@ -1291,34 +1291,34 @@
       "sha256": "fbffcb906ce390d4a191ca52d75ad977af9a15411b4a44e58dca43e181f3ddb9"
     },
     {
-      "bytes": 179,
+      "bytes": 215,
       "expected_behavior": "valid display-only sidecar metadata",
       "expected_validation": "pass",
       "expected_warnings": [],
       "kind": "sidecar_valid",
       "proof_purpose": "sidecar metadata",
       "relative_path": "sidecars/valid_metadata.json",
-      "sha256": "b612a19412cb0efeb88a46b6603bde6d58fd64f5ae841bdbe2888eac18e0b654"
+      "sha256": "210931f0588d9c6b10752d8094771c606bb49901075906f9f70652b851bb7662"
     },
     {
-      "bytes": 277,
+      "bytes": 316,
       "expected_behavior": "valid display-only sidecar metadata",
       "expected_validation": "pass",
       "expected_warnings": [],
       "kind": "sidecar_valid",
       "proof_purpose": "sidecar metadata",
       "relative_path": "sidecars/valid_metadata.xml",
-      "sha256": "c7cabb00a7f7441560cf141f37b0a524ea471c57ee8053b1be8a53c42be6bff9"
+      "sha256": "7751ae01d656cbe9b56080d28ec4c04a7542c0513493db88362ed856d81000e6"
     },
     {
-      "bytes": 143,
+      "bytes": 172,
       "expected_behavior": "valid display-only sidecar metadata",
       "expected_validation": "pass",
       "expected_warnings": [],
       "kind": "sidecar_valid",
       "proof_purpose": "sidecar metadata",
       "relative_path": "sidecars/valid_metadata.yaml",
-      "sha256": "f6a49643a9c8b1fc1e0ba697f8752f220ea3079ee47c44286048edbaa14ed4c1"
+      "sha256": "07baa5ba73bcb9a2de078627b53db7922ae2c6fd5b66204d8ea5267c2eadb901"
     },
     {
       "bits_per_sample": 16,
@@ -3866,6 +3866,6 @@
     }
   ],
   "stat_tolerance": 3.051850947599719e-05,
-  "total_bytes": 129396,
+  "total_bytes": 129500,
   "total_files": 63
 }

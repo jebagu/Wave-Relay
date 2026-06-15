@@ -604,6 +604,7 @@ def generate(root: Path) -> list[Fixture]:
             {
                 "title": "Wave Relay Fixture",
                 "artist": "Sonic Sphere",
+                "album": "Wave Relay Test Album",
                 "channels": 32,
                 "album_art": "artwork/fixture-cover.png",
                 "notes": "Display-only sidecar metadata fixture.",
@@ -622,6 +623,7 @@ def generate(root: Path) -> list[Fixture]:
         (
             "title: Wave Relay Fixture\n"
             "artist: Sonic Sphere\n"
+            "album: Wave Relay Test Album\n"
             "channels: 32\n"
             "album_art: artwork/fixture-cover.png\n"
             "notes: Display-only sidecar metadata fixture.\n"
@@ -638,6 +640,7 @@ def generate(root: Path) -> list[Fixture]:
             "<waveRelayFixture>\n"
             "  <title>Wave Relay Fixture</title>\n"
             "  <artist>Sonic Sphere</artist>\n"
+            "  <album>Wave Relay Test Album</album>\n"
             "  <channels>32</channels>\n"
             "  <albumArt>artwork/fixture-cover.png</albumArt>\n"
             "  <notes>Display-only sidecar metadata fixture.</notes>\n"

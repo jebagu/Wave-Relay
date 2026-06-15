@@ -532,6 +532,14 @@ Stop conditions:
 - UI can start playback while preparation is still invalid.
 - Warnings are hidden behind optional panels.
 
+Completed U9 implementation note:
+
+- Added `docs/testing/user-workflow-smoke.md` as the repeatable Gate 13 smoke checklist and current human-observed JSON-sidecar playback result.
+- Extended `tests/ui/PlaybackWorkflowStateMachineTest.cpp` so unsupported single-file sources and mismatched multi-mono folders enter `InvalidSource`, reject Play/seek, and do not arm playback intent.
+- Updated `AUD-025` in `docs/rt/audio_surface_registry.md` with the U9 Reuse Decision, callback boundary, test coverage, human-smoke evidence, and remaining manual proof lanes.
+- Playback State Graph Compliance Note: U9 conforms to the canonical graph by preserving `InvalidSource` for failed preparation and by keeping rejected Play/seek outside the callback. The Markdown graph, YAML contract, guardrail, and ADR did not need updates because the implementation matches the existing graph.
+- No runtime audio behavior, dependency, callback entry point, output device backend, decoder, source player, transport, parser, or report generator was added by this slice.
+
 ### Milestone U10: Local Monitor And Virtual Capture Evidence
 
 Purpose: attach the first device-level evidence after the user workflow exists.
@@ -573,6 +581,21 @@ Stop conditions:
 - Local evidence claims physical output.
 - Virtual capture is treated as Sonic Sphere proof.
 - User workflow cannot reproduce the headless routing results.
+
+Completed U10 implementation note:
+
+- Updated `scripts/run_local_qualification.sh` to include the U9 user-workflow smoke artifact while keeping `Local-ready`, `Virtual-device-proven`, Dante routing, and speaker proof unclaimed until matching external evidence is attached.
+- Updated `docs/testing/local-multichannel-qualification.md` to separate `Headless-buffer-proven`, `User-workflow-smoke-proven`, `Device-visible`, and `Virtual-device-capture-proven`.
+- Updated release hardening and release-gate audit scripts so regenerated artifacts no longer claim the app lacks user-facing playback, output-mode, transport, or device-selection UI.
+- Updated `AUD-026` in `docs/rt/audio_surface_registry.md` with the U10 Reuse Decision, callback boundary, proof-lane labels, and required external evidence.
+- Playback State Graph Compliance Note: U10 conforms to the canonical graph by preserving conservative proof labels and by not using Core Audio visibility, BlackHole visibility, DVS visibility, app meters, or headless render proof as Dante route or physical speaker proof. The Markdown graph, YAML contract, guardrail, and ADR did not need updates because this slice matches the existing proof-label rules.
+- No runtime audio behavior, callback entry point, capture engine, CoreAudio backend, Dante automation, route parser, source player, decoder, transport, SRC, or new dependency was added by this slice.
+
+Post-U10 local monitor evidence note:
+
+- Added `docs/testing/local-monitor-proof.md` after the human reported the prompted mono monitor test was ok.
+- Updated qualification and release-gate scripts to surface `Local-monitor-human-reported` while still withholding public `Local-ready`, `Virtual-device-proven`, `Dante-ready`, and `Speaker-proven` labels without exact matching evidence.
+- Added `scripts/record_local_monitor_proof.sh` so future local monitor passes can be captured with exact output device, app build, source file, output mode, expected result, observed result, and Git revision. The existing free-form proof remains marked incomplete until those exact fields are captured.
 
 ## 8. Expected Release-Gate Impact
 

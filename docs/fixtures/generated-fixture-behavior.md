@@ -7,7 +7,7 @@ The fixture files live under `tests/fixtures/generated/` and are intentionally i
 - Fixture schema: `wave-relay-fixtures-v2`
 - Generator version: `2`
 - Total files: `63`
-- Total bytes: `129396`
+- Total bytes: `129500`
 
 ## Negative Multi-Mono Validation
 
@@ -66,9 +66,9 @@ The fixture files live under `tests/fixtures/generated/` and are intentionally i
 | `sidecars/invalid_metadata.json` | `sidecar_expected_failure` | `fail` | expected failure: invalid JSON sidecar | invalid JSON sidecar | `9fcb0f950b3479e2ce8d2cebd180779a75e1ee9373d816180648f1b15835cc28` |
 | `sidecars/missing_art_metadata.json` | `sidecar_expected_warning` | `pass_with_warning` | valid sidecar with missing album-art reference for placeholder behavior | missing album art | `b2927abeb5e84c607f08eb7cbdd16fbe583598e1662824a0bfa54b5165d6f914` |
 | `sidecars/unknown_fields_metadata.json` | `sidecar_valid` | `pass` | valid sidecar with unknown fields that should be tolerated | none | `fbffcb906ce390d4a191ca52d75ad977af9a15411b4a44e58dca43e181f3ddb9` |
-| `sidecars/valid_metadata.json` | `sidecar_valid` | `pass` | valid display-only sidecar metadata | none | `b612a19412cb0efeb88a46b6603bde6d58fd64f5ae841bdbe2888eac18e0b654` |
-| `sidecars/valid_metadata.xml` | `sidecar_valid` | `pass` | valid display-only sidecar metadata | none | `c7cabb00a7f7441560cf141f37b0a524ea471c57ee8053b1be8a53c42be6bff9` |
-| `sidecars/valid_metadata.yaml` | `sidecar_valid` | `pass` | valid display-only sidecar metadata | none | `f6a49643a9c8b1fc1e0ba697f8752f220ea3079ee47c44286048edbaa14ed4c1` |
+| `sidecars/valid_metadata.json` | `sidecar_valid` | `pass` | valid display-only sidecar metadata | none | `210931f0588d9c6b10752d8094771c606bb49901075906f9f70652b851bb7662` |
+| `sidecars/valid_metadata.xml` | `sidecar_valid` | `pass` | valid display-only sidecar metadata | none | `7751ae01d656cbe9b56080d28ec4c04a7542c0513493db88362ed856d81000e6` |
+| `sidecars/valid_metadata.yaml` | `sidecar_valid` | `pass` | valid display-only sidecar metadata | none | `07baa5ba73bcb9a2de078627b53db7922ae2c6fd5b66204d8ea5267c2eadb901` |
 
 ## Clip Accounting
 

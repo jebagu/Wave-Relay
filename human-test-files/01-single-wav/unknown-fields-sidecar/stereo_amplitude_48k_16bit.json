@@ -1,0 +1,13 @@
+{
+  "artist": "Sonic Sphere",
+  "channels": 32,
+  "future_array": [
+    1,
+    2,
+    3
+  ],
+  "future_nested": {
+    "ignore_me": true
+  },
+  "title": "Wave Relay Unknown Fields Fixture"
+}

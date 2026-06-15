@@ -204,6 +204,7 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -I "$JUCE_MODULE_DIR" \
   "$ROOT/tests/ui/PlaybackPreparationTest.cpp" \
   "$ROOT/Source/ui/PlaybackPreparation.cpp" \
+  "$ROOT/Source/ui/MetadataSidecar.cpp" \
   "$ROOT/Source/ui/SourceValidation.cpp" \
   "$ROOT/JuceLibraryCode/include_juce_core.mm" \
   "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
@@ -230,6 +231,7 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -I "$JUCE_MODULE_DIR" \
   "$ROOT/tests/ui/PlaybackWorkflowStateMachineTest.cpp" \
   "$ROOT/Source/ui/PlaybackPreparation.cpp" \
+  "$ROOT/Source/ui/MetadataSidecar.cpp" \
   "$ROOT/Source/ui/SourceValidation.cpp" \
   "$ROOT/Source/ui/PlaybackStatusModel.cpp" \
   "$ROOT/Source/rt/PlaybackEngine.cpp" \

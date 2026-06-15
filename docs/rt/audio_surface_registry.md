@@ -102,6 +102,8 @@ Use one of:
 - `AUD-022`: Codex execution rules audit evidence
 - `AUD-023`: User playback feature batch work package
 - `AUD-024`: Playback state graph UI/background contract
+- `AUD-025`: User workflow smoke and responsiveness evidence
+- `AUD-026`: Local qualification and proof-lane evidence
 
 ## AUD-001: Audio Callback Boundary
 
@@ -1703,7 +1705,7 @@ Notes:
 
 Purpose:
 
-- Tracks JSON/XML/YAML sidecar parsing and display-only metadata status.
+- Tracks JSON/XML/YAML sidecar parsing and display-only title, artist, album, album-art reference, channel-label, and metadata status.
 
 Status:
 
@@ -1729,9 +1731,9 @@ Callback entry points:
 
 Thread ownership:
 
-- UI thread: may discover and parse sidecars for future selected sources, format sidecar status, and display metadata warnings.
+- UI thread: formats prepared sidecar status and displays title/artist/album/art placeholder metadata warnings.
 - Audio thread: no metadata ownership and no callback access.
-- Background thread: no runtime worker exists yet; future broad scans or image work should move off the UI thread while remaining outside the callback.
+- Background thread: discovers and parses selected-source sidecars during source preparation, performs album-art path checks, and publishes read-only metadata in the preparation snapshot. Future image decode remains assigned to this lane before it becomes broad user-facing work.
 
 Reuse decision:
 
@@ -1794,6 +1796,9 @@ Preparation required outside callback:
 Tests and guardrails:
 
 - `tests/ui/MetadataSidecarTest.cpp`
+- `tests/ui/PlaybackPreparationTest.cpp`
+- Album parsing coverage for JSON, XML, and YAML sidecars.
+- Preparation snapshot coverage proving selected-source metadata is discovered on the background preparation path.
 - `scripts/run_tests.sh`
 - `scripts/check_rt_audio.sh`
 - `scripts/build_debug_macos.sh`
@@ -1802,8 +1807,8 @@ Tests and guardrails:
 
 Manual verification:
 
-- Launch the app and confirm the metadata status area is visible and does not imply sidecars affect routing.
-- Future source-selection UI must prove selected JSON/XML/YAML sidecars show warnings without changing 1:1 routing.
+- Launch the app and confirm the metadata status area and left-rail current-track summary are visible after source preparation and do not imply sidecars affect routing.
+- Confirm selected JSON/XML/YAML sidecars show warnings without changing 1:1 routing.
 
 Real-time risk:
 
@@ -1811,7 +1816,7 @@ Real-time risk:
 
 Last audited:
 
-- 2026-06-14
+- 2026-06-15
 
 Notes:
 
@@ -1820,12 +1825,13 @@ Notes:
 - Unknown fields are tolerated and counted.
 - Album art is a path reference only; missing art displays a placeholder warning.
 - Channel labels are display-only and do not mutate `PlaybackPreparation` or `PlaybackEngine`.
+- Album is display-only metadata and does not affect source validation, routing, or transport.
 
 ## AUD-015: Single-Window Status, Warning, And Meter UI Composition
 
 Purpose:
 
-- Tracks the Phase 13 production-utility shell that keeps output status, playback truth, metadata status, warnings, and both meter surfaces visible in one JUCE window.
+- Tracks the production-utility shell with a fixed left transport rail and right tabbed workspace for Files / Queue, Settings, and Diagnostics.
 
 Status:
 
@@ -1861,19 +1867,20 @@ Callback entry points:
 
 Thread ownership:
 
-- UI thread: owns JUCE component layout, labels, grouped panels, source-open buttons, async file/folder choosers, source warning aggregation, slider interaction, and timer-driven meter display updates.
+- UI thread: owns JUCE component layout, left transport rail, album-art placeholder, current-track summary, tabbed workspace, labels, grouped panels, source-open buttons, async file/folder choosers, prepared-metadata display, source warning aggregation, slider interaction, and timer-driven meter display updates.
 - Audio thread: owns only callback rendering and fixed meter publication already tracked in earlier entries.
-- Background thread: no worker exists yet.
+- Background thread: selected-source validation, decoded-memory preparation, sidecar discovery/parsing, album-art path checks, and stale-result suppression run through the existing request-id preparation coordinator.
 
 Reuse decision:
 
-- `JUCE Component/Label/GroupComponent/TextButton/FileChooser/Slider/Timer plus existing UI display models; no new UI framework, meter widget dependency, production fader bank, or callback-state polling path`
+- `JUCE Component/Label/GroupComponent/TabbedComponent/TextButton/FileChooser/Slider/Timer plus existing UI display models; no new UI framework, meter widget dependency, production fader bank, or callback-state polling path`
 
 JUCE classes or patterns:
 
 - `juce::Component`
 - `juce::Label`
 - `juce::GroupComponent`
+- `juce::TabbedComponent`
 - `juce::TextButton`
 - `juce::FileChooser`
 - `juce::Slider`
@@ -1919,6 +1926,7 @@ Preparation required outside callback:
 
 - Gather current device display facts.
 - Launch file/folder choosers and update selected-source display facts on the UI thread.
+- Receive display-only sidecar metadata from the background preparation snapshot and summarize it for the current source.
 - Format playback truth status.
 - Format sidecar metadata status.
 - Aggregate warning text.
@@ -1938,11 +1946,11 @@ Tests and guardrails:
 
 Manual verification:
 
-- Launch the app and confirm the main window shows Source Open, Output Device, Playback Truth, Source Metadata, Warnings, Validation Report, and Meters panels.
-- Confirm `Open WAV file` updates source summary/status and leaves playback disabled.
-- Confirm `Open CH### folder` updates source summary/status as pending/deferred and does not scan or play the folder.
-- Confirm the 32-channel program meter and mono downmix meter are visible without opening another view.
-- Confirm warnings remain visible for partial 1:1/full-width proof gaps, no prepared source, missing sidecar/source state, and missing hardware proof.
+- Launch the app and confirm the left transport rail remains visible across Files / Queue, Settings, and Diagnostics tabs.
+- Confirm the left rail shows album-art placeholder, current title/artist/album summary, transport controls, seek, volume, output mode, bit-perfect truth, device status, warning summary, and compact meter summary.
+- Confirm the Files / Queue tab shows source-open actions, current source status, and a current-item queue summary.
+- Confirm the Settings tab shows output device selection and full playback truth details.
+- Confirm the Diagnostics tab shows warnings, validation report, metadata detail, and full meter diagnostics.
 - Do not treat local meter or device visibility as Dante/Sonic Sphere physical output proof.
 
 Real-time risk:
@@ -1955,10 +1963,10 @@ Last audited:
 
 Notes:
 
-- This surface is display and source-selection composition only.
+- This surface is display, source-selection, and source-truth composition only.
 - It does not add per-channel faders, proof/capture automation, or metadata-driven routing.
 - Meter polling remains UI-side and reads the existing latest-value snapshot.
-- Source-open actions update UI/report state only; no file-backed source is configured into `PlaybackEngine`.
+- Source-open actions use the existing prepared-memory source handoff path; this GUI revision does not change callback rendering or source lifetime policy.
 
 ## AUD-016: CSV Validation Report Diagnostics
 
@@ -3019,3 +3027,210 @@ Notes:
 - `docs/rt/playback_state_graph.md` is the canonical human-readable graph. `docs/rt/playback_state_machine_graph.md` is retained as a compatibility reference.
 - The YAML contract is intentionally compact so guardrails can detect drift without requiring a new YAML dependency.
 - `PlaybackWorkflowStateMachineTest` exercises the graph policy through the existing decoded-memory runtime handoff and prints transition traces for play/pause/resume/stop/replay/seek, multichannel partial 1:1, explicit mono monitor mode, replacement, device changes, and SRC-unavailable states. The trace is test-process output only, not callback logging.
+
+## AUD-025: User Workflow Smoke And Responsiveness Evidence
+
+Purpose:
+
+- Tracks Milestone U9 evidence for the current single-window user workflow: open, validate, prepare, play, pause, stop, seek, output-mode switch, device-policy handling, metadata display, warning visibility, unsupported-source failure, and Gate 13 UI/audio-boundary expectations.
+- Records the human-observed JSON-sidecar playback smoke pass from the Debug app and the automated state-machine coverage that makes invalid preparation non-playable.
+
+Status:
+
+- `active`
+
+Files:
+
+- `docs/testing/user-workflow-smoke.md`
+- `tests/ui/PlaybackWorkflowStateMachineTest.cpp`
+- `docs/work-packages/wave-relay-user-playback-feature-batch.md`
+- `docs/rt/audio_surface_registry.md`
+
+Callback reachable:
+
+- no
+
+Callback entry points:
+
+- none
+
+Thread ownership:
+
+- UI thread: owns manual file/folder selection, source-open state display, transport button intent, output-mode button intent, metadata visibility, warnings, meter text, and report/copy controls.
+- Background thread: existing preparation helpers own source validation, file decode, folder validation, and decoded-memory handoff before the UI installs a prepared source.
+- Audio thread: no new ownership. Existing `PlaybackEngine` render/status paths remain the only callback-reachable playback behavior.
+
+Reuse decision:
+
+- `Existing project patterns were reused: PlaybackWorkflowStateMachineTest, PlaybackPreparation, PlaybackStatusModel, PlaybackEngine, MetadataSidecar, ValidationReport, MeterDisplayModel, generated fixtures, human-test-files, Gate 13 artifact docs, and registry entries. JUCE MemoryAudioSource and AudioBuffer remain sufficient for the headless workflow proof. No new source player, transport, decoder, folder scanner, device backend, report system, or callback telemetry was introduced.`
+
+JUCE classes or patterns:
+
+- Existing `juce::MemoryAudioSource`, `juce::AudioBuffer`, `juce::File`, `PositionableAudioSource`-compatible source handoff, and callback lifecycle boundaries.
+- Existing UI-side `Timer` polling and model-snapshot display patterns remain the intended GUI path; this slice does not add a new timer.
+
+External libraries:
+
+- none
+
+Local library index entries searched:
+
+- `Decision: use`
+- `Decision: study`
+- `Decision: manual-review`
+- `Decision: avoid`
+- Search terms: `JUCE`, `Timer`, `MemoryAudioSource`, `AudioBuffer`, `PositionableAudioSource`, `AudioTransportSource`, `AudioFormatReaderSource`, `BufferingAudioSource`, `TimeSliceThread`, `SmoothedValue`, `CoreAudio`, `Dante`, `DVS`, `BlackHole`, `metadata`, `JSON`, `XML`, `YAML`, `CSV`
+
+Dependency/license status:
+
+- No dependency added.
+- Existing JUCE dependency/license status is unchanged.
+
+Allowed callback operations:
+
+- None from this evidence surface. The callback may only continue bounded rendering through existing `PlaybackEngine` paths.
+
+Forbidden callback operations:
+
+- UI smoke, report copy/export, warning formatting, metadata display, sidecar parsing, folder validation, file I/O, image decode, source preparation, source replacement, device selection, output-mode changes, seeking, logging, allocation, locks, waits, networking, and test trace output.
+
+Preparation required outside callback:
+
+- Manual source selection, source validation, sidecar parsing, decoded-memory creation, metadata/artwork facts, warning labels, report generation, transport intent, seek/reset, output-mode selection, and device-policy changes.
+
+Tests and guardrails:
+
+- `tests/ui/PlaybackWorkflowStateMachineTest.cpp` now covers unsupported single-file failure, mismatched multi-mono failure, rejected Play from `InvalidSource`, rejected seek from `InvalidSource`, and no playback intent for invalid sources.
+- `docs/testing/user-workflow-smoke.md` records the repeatable manual smoke checklist, human-observed JSON-sidecar pass, Gate 13 boundary note, and remaining manual proof.
+- Required verification: `scripts/run_tests.sh`, `scripts/generate_test_fixtures.sh --verify-only`, `scripts/check_rt_audio.sh`, `git diff --check`, Debug build, and Release build.
+
+Manual verification:
+
+- Human smoke passed for JSON-sidecar single WAV on Debug build `debug-20260615191943`: preparation completed, metadata appeared, playback reached `Ended`, bit-perfect status stayed visible, and stereo-output warning stayed visible.
+- Device-menu switching and report copy/export still need human passes if the current GUI exposes those controls.
+
+Real-time risk:
+
+- `low`
+
+Last audited:
+
+- 2026-06-15
+
+Notes:
+
+- This entry does not claim Local-ready, Virtual-device-proven, Dante-visible, Dante-routed, or Speaker-proven evidence.
+- U10 remains responsible for local monitor and virtual capture evidence.
+
+## AUD-026: Local Qualification And Proof-Lane Evidence
+
+Purpose:
+
+- Tracks Milestone U10 evidence generation for local monitor and virtual-device qualification lanes after the user workflow smoke exists.
+- Keeps headless render proof, user-workflow smoke, Core Audio device visibility, local monitor proof, virtual-device capture, Dante route proof, and physical speaker proof as separate labels.
+
+Status:
+
+- `active`
+
+Files:
+
+- `scripts/run_local_qualification.sh`
+- `scripts/record_local_monitor_proof.sh`
+- `scripts/run_release_candidate_hardening.sh`
+- `scripts/run_release_gate_audit.sh`
+- `docs/testing/local-multichannel-qualification.md`
+- `docs/testing/local-monitor-proof.md`
+- `docs/testing/local-qualification-artifacts/local-multichannel-qualification-report.md`
+- `docs/testing/local-qualification-artifacts/local-multichannel-qualification-summary.csv`
+- `docs/testing/local-qualification-artifacts/coreaudio-device-snapshot.txt`
+- `docs/testing/release-gate-artifacts/basic-release-gate-audit.md`
+- `docs/testing/release-gate-artifacts/basic-release-gate-summary.csv`
+- `docs/rt/audio_surface_registry.md`
+
+Callback reachable:
+
+- no
+
+Callback entry points:
+
+- none
+
+Thread ownership:
+
+- UI thread: owns the human-operated local playback workflow used for manual mono-monitor evidence.
+- Background thread: existing source preparation remains responsible for source validation/decode before playback.
+- Audio thread: no new ownership. The callback remains limited to existing `PlaybackEngine` render and meter-publication paths.
+- External tools: local qualification scripts run outside the app process and generate docs/CSV/device snapshots only.
+
+Reuse decision:
+
+- `Existing qualification scripts, release-gate audit scripts, generated fixtures, PlaybackEngine headless tests, PlaybackWorkflowStateMachineTest, user-workflow smoke artifact, and Core Audio system_profiler snapshots were reused. No capture engine, custom CoreAudio backend, Dante automation, route parser, transport, decoder, SRC, or physical-proof inference was introduced.`
+
+JUCE classes or patterns:
+
+- Existing JUCE-backed app and tests only: `AudioBuffer`, `MemoryAudioSource`, `PositionableAudioSource`-compatible prepared source path, `SmoothedValue`, and JUCE callback lifecycle.
+
+External libraries:
+
+- none
+
+Local library index entries searched:
+
+- `Decision: use`
+- `Decision: study`
+- `Decision: manual-review`
+- `Decision: avoid`
+- Search terms: `BlackHole`, `CoreAudio`, `Dante`, `DVS`, `Sonic Sphere`, `30.1`, `AudioBuffer`, `MemoryAudioSource`, `PositionableAudioSource`, `SmoothedValue`, `SRC`, `resampler`, `speaker proof`, `capture`
+
+Dependency/license status:
+
+- No dependency added.
+- `system_profiler` is a macOS system tool used outside the app process for a device snapshot when available.
+- BlackHole, DVS, Dante Controller, and Sonic Sphere remain external runtime/manual proof tools and are not vendored or automated by this slice.
+
+Allowed callback operations:
+
+- None from this evidence surface.
+
+Forbidden callback operations:
+
+- Device snapshots, local qualification report generation, release-gate audit generation, capture orchestration, route parsing, Dante inspection, physical speaker proof inference, file I/O, logging, UI calls, allocation, locks, waits, networking, and test trace output.
+
+Preparation required outside callback:
+
+- Human local-monitor evidence, Core Audio device snapshot capture, virtual-device capture, channel identity stats, release-gate classification, and all report/CSV generation.
+
+Tests and guardrails:
+
+- `scripts/run_local_qualification.sh`
+- `scripts/run_release_gate_audit.sh`
+- `scripts/check_rt_audio.sh`
+- `scripts/build_debug_macos.sh`
+- `scripts/build_release_macos.sh`
+- `scripts/run_tests.sh`
+- `scripts/generate_test_fixtures.sh --verify-only`
+- `git diff --check`
+
+Manual verification:
+
+- U9 user-workflow smoke is present and referenced by local qualification.
+- Human-reported local mono-monitor evidence is present in `docs/testing/local-monitor-proof.md`.
+- `scripts/record_local_monitor_proof.sh` now provides the exact local-monitor evidence capture path.
+- Local-ready is not assigned as a public release label until the evidence includes exact output device, active app build, source file, output mode, expected audible result, and observed result.
+- Virtual-device-proven is not claimed until BlackHole 32/64 or equivalent capture proves CH001-CH032 identity and inactive-channel silence.
+- Dante-ready, Dante-routed, and Speaker-proven remain unclaimed without Dante Controller route export and physical/trusted capture proof.
+
+Real-time risk:
+
+- `low`
+
+Last audited:
+
+- 2026-06-15
+
+Notes:
+
+- This evidence slice updates generated qualification/audit wording to match the current user-facing playback workflow.
+- It does not add runtime audio behavior or a capture engine.
+- Complete local monitor evidence is captured by a shell script outside the app process and remains separate from virtual, Dante, and speaker proof lanes.

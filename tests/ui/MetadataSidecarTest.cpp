@@ -63,6 +63,7 @@ int main (int argc, char** argv)
         ok = expect (result.format == wave_relay::ui::MetadataSidecarFormat::json, "JSON sidecar should report JSON format") && ok;
         ok = expect (result.title == "Wave Relay Fixture", "JSON title should parse") && ok;
         ok = expect (result.artist == "Sonic Sphere", "JSON artist should parse") && ok;
+        ok = expect (result.album == "Wave Relay Test Album", "JSON album should parse") && ok;
         ok = expect (result.declaredChannels == 32, "JSON declared channel count should parse") && ok;
         ok = expect (! result.albumArtExists, "missing JSON album art path should remain a placeholder") && ok;
         ok = expect (! result.warnings.empty(), "missing JSON album art should warn") && ok;
@@ -75,6 +76,7 @@ int main (int argc, char** argv)
         ok = expect (result.isValid(), "valid XML sidecar should parse") && ok;
         ok = expect (result.format == wave_relay::ui::MetadataSidecarFormat::xml, "XML sidecar should report XML format") && ok;
         ok = expect (result.title == "Wave Relay Fixture", "XML title should parse") && ok;
+        ok = expect (result.album == "Wave Relay Test Album", "XML album should parse") && ok;
         ok = expect (result.declaredChannels == 32, "XML declared channel count should parse") && ok;
     }
 
@@ -85,6 +87,7 @@ int main (int argc, char** argv)
         ok = expect (result.isValid(), "valid YAML sidecar should parse") && ok;
         ok = expect (result.format == wave_relay::ui::MetadataSidecarFormat::yaml, "YAML sidecar should report YAML format") && ok;
         ok = expect (result.title == "Wave Relay Fixture", "YAML title should parse") && ok;
+        ok = expect (result.album == "Wave Relay Test Album", "YAML album should parse") && ok;
         ok = expect (result.declaredChannels == 32, "YAML declared channel count should parse") && ok;
     }
 
@@ -158,6 +161,8 @@ int main (int argc, char** argv)
         const auto summary = wave_relay::ui::formatMetadataSidecarSummary (result);
 
         ok = expect (summary.find ("read-only") != std::string::npos, "formatted metadata should state read-only") && ok;
+        ok = expect (summary.find ("Album: Wave Relay Test Album") != std::string::npos,
+                     "formatted metadata should show album") && ok;
         ok = expect (summary.find ("placeholder") != std::string::npos, "formatted metadata should show missing album art placeholder") && ok;
     }
 

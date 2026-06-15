@@ -1,0 +1,8 @@
+{
+  "album": "Wave Relay Test Album",
+  "album_art": "artwork/fixture-cover.png",
+  "artist": "Sonic Sphere",
+  "channels": 32,
+  "notes": "Display-only sidecar metadata fixture.",
+  "title": "Wave Relay Fixture"
+}

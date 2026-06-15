@@ -157,7 +157,9 @@ public:
 
         if (! transportAvailable())
         {
-            graphState = wave_relay::ui::PlaybackGraphState::NoSource;
+            if (graphState != wave_relay::ui::PlaybackGraphState::InvalidSource)
+                graphState = wave_relay::ui::PlaybackGraphState::NoSource;
+
             record ("play rejected", before, 0.0f);
             return;
         }
@@ -554,6 +556,48 @@ bool runNoSourceCase (const juce::File& projectRoot)
     return ok;
 }
 
+bool runUnsupportedSourceCase (const juce::File& projectRoot)
+{
+    WorkflowHarness harness (projectRoot);
+    auto ok = true;
+
+    const auto unsupportedFile = harness.openSource (wave_relay::ui::SourceKind::singleFile,
+                                                     harness.fixture ("sidecars/invalid_metadata.json"),
+                                                     2);
+    ok = expect (! unsupportedFile, "unsupported single-file source should fail preparation", harness) && ok;
+    ok = expectState (harness,
+                      wave_relay::ui::PlaybackGraphState::InvalidSource,
+                      "unsupported single-file source should enter InvalidSource") && ok;
+    ok = expect (! harness.playIntent(), "unsupported source should not set play intent", harness) && ok;
+    ok = expect (harness.position() == 0, "unsupported source should keep transport position at zero", harness) && ok;
+    ok = expect (harness.length() == 0, "unsupported source should not publish a source length", harness) && ok;
+
+    harness.play();
+    ok = expectState (harness,
+                      wave_relay::ui::PlaybackGraphState::InvalidSource,
+                      "Play after unsupported source should stay InvalidSource") && ok;
+    ok = expect (! harness.playIntent(), "Play after unsupported source should not arm playback", harness) && ok;
+
+    const auto unsupportedSeek = harness.seek (10, "seek unsupported");
+    ok = expect (! unsupportedSeek, "Seek after unsupported source should be rejected", harness) && ok;
+    ok = expectState (harness,
+                      wave_relay::ui::PlaybackGraphState::InvalidSource,
+                      "Seek after unsupported source should stay InvalidSource") && ok;
+
+    const auto mismatchedFolder = harness.openSource (wave_relay::ui::SourceKind::multiMonoFolder,
+                                                      harness.fixture ("multi_mono/mismatched_sample_count"),
+                                                      2);
+    ok = expect (! mismatchedFolder, "mismatched multi-mono folder should fail preparation", harness) && ok;
+    ok = expectState (harness,
+                      wave_relay::ui::PlaybackGraphState::InvalidSource,
+                      "mismatched multi-mono folder should enter InvalidSource") && ok;
+    ok = expect (! harness.playIntent(), "mismatched multi-mono folder should not arm playback", harness) && ok;
+
+    std::cout << "Unsupported source workflow trace:\n";
+    harness.dumpTrace (std::cout);
+    return ok;
+}
+
 bool runSingleWavCase (const juce::File& projectRoot)
 {
     WorkflowHarness harness (projectRoot);
@@ -818,6 +862,7 @@ int main (int argc, char* argv[])
 
     auto ok = true;
     ok = runNoSourceCase (projectRoot) && ok;
+    ok = runUnsupportedSourceCase (projectRoot) && ok;
     ok = runSingleWavCase (projectRoot) && ok;
     ok = runMultichannelCase (projectRoot,
                               wave_relay::ui::SourceKind::singleFile,

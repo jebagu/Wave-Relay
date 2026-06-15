@@ -47,6 +47,7 @@ bool isKnownKey (const juce::String& key)
 {
     return key == "title"
         || key == "artist"
+        || key == "album"
         || key == "notes"
         || key == "channels"
         || key == "album_art"
@@ -75,6 +76,8 @@ void applyScalarField (MetadataSidecarResult& result, const juce::String& key, c
         result.title = trimmed;
     else if (key == "artist")
         result.artist = trimmed;
+    else if (key == "album")
+        result.album = trimmed;
     else if (key == "notes")
         result.notes = trimmed;
     else if (key == "album_art" || key == "albumArt")
@@ -201,12 +204,13 @@ MetadataSidecarResult parseXmlSidecar (const juce::File& file)
 
     result.title = trimmedStdString (childText (*root, "title"));
     result.artist = trimmedStdString (childText (*root, "artist"));
+    result.album = trimmedStdString (childText (*root, "album"));
     result.notes = trimmedStdString (childText (*root, "notes"));
     result.albumArtPath = trimmedStdString (childText (*root, "albumArt"));
     result.declaredChannels = std::max (0, childText (*root, "channels").getIntValue());
 
     static const std::set<std::string> knownTags {
-        "title", "artist", "channels", "albumArt", "notes", "channelLabels", "channel"
+        "title", "artist", "album", "channels", "albumArt", "notes", "channelLabels", "channel"
     };
 
     for (const auto* child : root->getChildIterator())
@@ -332,6 +336,11 @@ MetadataSidecarResult discoverAndReadMetadataSidecar (const juce::File& source)
     return result;
 }
 
+MetadataSidecarResult discoverAndReadMetadataSidecarPath (const std::string& sourcePath)
+{
+    return discoverAndReadMetadataSidecar (juce::File { juce::String (sourcePath) });
+}
+
 std::string formatMetadataSidecarSummary (const MetadataSidecarResult& result)
 {
     if (result.status == MetadataSidecarStatus::missing)
@@ -350,6 +359,9 @@ std::string formatMetadataSidecarSummary (const MetadataSidecarResult& result)
 
     if (! result.artist.empty())
         summary += "\nArtist: " + result.artist;
+
+    if (! result.album.empty())
+        summary += "\nAlbum: " + result.album;
 
     if (result.declaredChannels > 0)
         summary += "\nDeclared channels: " + std::to_string (result.declaredChannels) + " (display-only)";

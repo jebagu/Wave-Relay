@@ -294,6 +294,9 @@ SourcePreparationSnapshot makePreparingSnapshot (std::uint64_t requestId,
     snapshot.validation.summary = sourceKind == SourceKind::multiMonoFolder
                                       ? "Multi-mono folder validation is running on the background preparation path."
                                       : "Single-file validation is running on the background preparation path.";
+    snapshot.metadata.status = MetadataSidecarStatus::missing;
+    snapshot.metadata.format = MetadataSidecarFormat::none;
+    snapshot.metadata.warnings.push_back ("Metadata sidecar discovery is pending on the background preparation path.");
     snapshot.progressCompleted = 0;
     snapshot.progressTotal = sourceKind == SourceKind::multiMonoFolder ? 2 : 1;
     snapshot.statusText = "Preparing source outside the audio callback.";
@@ -310,6 +313,7 @@ SourcePreparationSnapshot prepareSelectedSourceNow (std::uint64_t requestId,
     snapshot.validation = sourceKind == SourceKind::multiMonoFolder
                               ? validateMultiMonoFolder (juce::File { sourcePath })
                               : validateSingleAudioFilePath (sourcePath);
+    snapshot.metadata = discoverAndReadMetadataSidecarPath (sourcePath);
     snapshot.prepared = preparePlaybackState (snapshot.validation);
     snapshot.stage = snapshot.validation.isValid() && snapshot.prepared.isPrepared()
                          ? SourcePreparationStage::completed
@@ -426,28 +430,37 @@ SourcePreparationSnapshot BackgroundSourcePreparationCoordinator::beginPreparati
     auto preparing = makePreparingSnapshot (requestId, sourceKind, sourcePath);
     const auto requestState = latestRequestId;
 
-    std::thread ([requestState, requestId, sourceKind, sourcePath, callback = std::move (callback)]() mutable
-                 {
-                     auto completed = prepareSelectedSourceNow (requestId, sourceKind, sourcePath);
-
-                     if (requestState->load (std::memory_order_relaxed) != requestId)
+    auto startWorker = [requestState, requestId, sourceKind, sourcePath, initialCallback = std::move (callback)]() mutable
+    {
+        std::thread ([requestState, requestId, sourceKind, sourcePath, workerCallback = std::move (initialCallback)]() mutable
                      {
-                         completed.stage = SourcePreparationStage::stale;
-                         completed.statusText = "A newer source selection replaced this result before UI publication.";
-                     }
+                         auto completed = prepareSelectedSourceNow (requestId, sourceKind, sourcePath);
 
-                     if (! completed.isCurrent (requestState->load (std::memory_order_relaxed)))
-                         return;
+                         if (requestState->load (std::memory_order_relaxed) != requestId)
+                         {
+                             completed.stage = SourcePreparationStage::stale;
+                             completed.statusText = "A newer source selection replaced this result before UI publication.";
+                         }
 
-                     #if JUCE_MODULE_AVAILABLE_juce_events
-                     juce::MessageManager::callAsync ([callback = std::move (callback), completed]() mutable
-                                                      {
-                                                          callback (completed);
-                                                      });
-                     #else
-                     callback (completed);
-                     #endif
-                 }).detach();
+                         if (! completed.isCurrent (requestState->load (std::memory_order_relaxed)))
+                             return;
+
+                         #if JUCE_MODULE_AVAILABLE_juce_events
+                         juce::MessageManager::callAsync ([uiCallback = std::move (workerCallback), completed]() mutable
+                                                          {
+                                                              uiCallback (completed);
+                                                          });
+                         #else
+                         workerCallback (completed);
+                         #endif
+                     }).detach();
+    };
+
+    #if JUCE_MODULE_AVAILABLE_juce_events
+    juce::MessageManager::callAsync (std::move (startWorker));
+    #else
+    startWorker();
+    #endif
 
     return preparing;
 }

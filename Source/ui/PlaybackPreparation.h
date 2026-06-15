@@ -1,5 +1,6 @@
 #pragma once
 
+#include "MetadataSidecar.h"
 #include "SourceValidation.h"
 
 #include <atomic>
@@ -118,6 +119,7 @@ struct SourcePreparationSnapshot final
     SourceValidationResult validation;
     PreparedPlaybackState prepared;
     DecodedMemorySourceResult decodedMemory;
+    MetadataSidecarResult metadata;
     int progressCompleted = 0;
     int progressTotal = 1;
     std::string statusText;

@@ -3,6 +3,7 @@
 #include "BuildInfo.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <sstream>
 
 namespace
@@ -91,6 +92,145 @@ std::string formatTransportStatus (wave_relay::ui::PlaybackGraphState graphState
 
     return text + "\nGraph: " + wave_relay::ui::playbackGraphStateName (graphState);
 }
+
+std::string firstLine (const std::string& text)
+{
+    const auto newline = text.find ('\n');
+    return newline == std::string::npos ? text : text.substr (0, newline);
+}
+
+std::string fileNameForDisplay (const std::string& path)
+{
+    if (path.empty())
+        return {};
+
+    const auto slash = path.find_last_of ("/\\");
+    return slash == std::string::npos ? path : path.substr (slash + 1);
+}
+
+std::string valueOrDash (const std::string& value)
+{
+    return value.empty() ? "-" : value;
+}
+
+std::string formatSampleRate (double sampleRate)
+{
+    if (sampleRate <= 0.0)
+        return "-";
+
+    std::ostringstream output;
+    output << static_cast<int> (sampleRate);
+    return output.str() + " Hz";
+}
+
+std::string formatDuration (std::int64_t sampleFrames, double sampleRate)
+{
+    if (sampleFrames <= 0 || sampleRate <= 0.0)
+        return "--:--";
+
+    const auto totalSeconds = static_cast<int> (static_cast<double> (sampleFrames) / sampleRate);
+    const auto minutes = totalSeconds / 60;
+    const auto seconds = totalSeconds % 60;
+
+    std::ostringstream output;
+    output << minutes << ":";
+    if (seconds < 10)
+        output << "0";
+    output << seconds;
+    return output.str();
+}
+
+std::string currentTrackTitle (bool hasSelectedSource,
+                               const std::string& sourcePath,
+                               const wave_relay::ui::MetadataSidecarResult& sidecar)
+{
+    if (! sidecar.title.empty())
+        return sidecar.title;
+
+    const auto fileName = fileNameForDisplay (sourcePath);
+    if (! fileName.empty())
+        return fileName;
+
+    return hasSelectedSource ? "Selected source" : "No source selected";
+}
+
+std::string formatNowPlayingSummary (bool hasSelectedSource,
+                                     const std::string& sourcePath,
+                                     const wave_relay::ui::SourceValidationResult& source,
+                                     const wave_relay::ui::MetadataSidecarResult& sidecar)
+{
+    std::ostringstream output;
+    output << currentTrackTitle (hasSelectedSource, sourcePath, sidecar) << "\n";
+    output << "Artist: " << valueOrDash (sidecar.artist) << "\n";
+    output << "Album: " << valueOrDash (sidecar.album) << "\n";
+
+    if (hasSelectedSource)
+    {
+        output << source.sourceChannels << " ch"
+               << "  " << formatSampleRate (source.sampleRate)
+               << "  " << formatDuration (source.sampleFrames, source.sampleRate);
+    }
+    else
+    {
+        output << "Open a WAV file or CH### folder.";
+    }
+
+    return output.str();
+}
+
+std::string formatQueueSummary (bool hasSelectedSource,
+                                const std::string& sourcePath,
+                                const wave_relay::ui::SourceValidationResult& source,
+                                const wave_relay::ui::MetadataSidecarResult& sidecar)
+{
+    if (! hasSelectedSource)
+        return "Queue is empty.\nUse Open WAV file or Open CH### folder to prepare the first item.";
+
+    std::ostringstream output;
+    output << "01  Current  " << currentTrackTitle (hasSelectedSource, sourcePath, sidecar) << "\n";
+    output << "Artist: " << valueOrDash (sidecar.artist)
+           << "  Album: " << valueOrDash (sidecar.album) << "\n";
+    output << wave_relay::ui::sourceValidationStatusName (source.status)
+           << "  " << source.sourceChannels << " ch"
+           << "  " << formatSampleRate (source.sampleRate)
+           << "  " << formatDuration (source.sampleFrames, source.sampleRate) << "\n";
+    output << "Full multi-item queue support is reserved for the playlist/package slice.";
+
+    return output.str();
+}
+
+std::string formatAlbumArtPlaceholder (const wave_relay::ui::MetadataSidecarResult& sidecar)
+{
+    if (! sidecar.albumArtPath.empty() && sidecar.albumArtExists)
+        return "Album Art\n" + fileNameForDisplay (sidecar.albumArtPath);
+
+    if (! sidecar.albumArtPath.empty())
+        return "Album Art\nPlaceholder\n" + fileNameForDisplay (sidecar.albumArtPath);
+
+    return "Album Art\nPlaceholder";
+}
+
+std::string formatRailTruth (wave_relay::ui::PlaybackGraphState graphState,
+                             const wave_relay::ui::PlaybackStatusSummary& playback,
+                             const wave_relay::ui::DeviceStatusInput& device,
+                             const wave_relay::rt::PlaybackOutputMode outputMode,
+                             const std::string& transportStatus)
+{
+    std::ostringstream output;
+    output << firstLine (transportStatus) << "\n";
+    output << "Graph: " << wave_relay::ui::playbackGraphStateName (graphState) << "\n";
+    output << "Mode: "
+           << (outputMode == wave_relay::rt::PlaybackOutputMode::oneToOne ? "1:1 discrete" : "Mono monitor")
+           << "\n";
+    output << "Bit-perfect: " << (playback.bitPerfect ? "yes" : "no") << "\n";
+
+    if (device.currentDeviceName.empty())
+        output << "Device: none";
+    else
+        output << "Device: " << device.currentDeviceName << " (" << device.activeOutputChannels << " active)";
+
+    return output.str();
+}
 } // namespace
 
 WaveRelayAudioComponent::WaveRelayAudioComponent()
@@ -108,10 +248,12 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
 
     status.setText ("Audio callback active: prepared-source 1:1, explicit mono monitor, smoothed master-volume, and transport controls. Mono monitor is local audition only, not bit-perfect production output.",
                     juce::dontSendNotification);
-    status.setJustificationType (juce::Justification::centred);
-    status.setMinimumHorizontalScale (0.8f);
+    status.setJustificationType (juce::Justification::topLeft);
+    status.setFont (juce::FontOptions (12.0f));
+    status.setMinimumHorizontalScale (0.72f);
     addAndMakeVisible (status);
 
+    configurePanel (transportRailPanel, "Transport");
     configurePanel (devicePanel, "Output Device");
     configurePanel (sourcePanel, "Source Open");
     configurePanel (playbackPanel, "Playback Truth");
@@ -119,13 +261,35 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     configurePanel (meterPanel, "Meters");
     configurePanel (warningPanel, "Warnings");
     configurePanel (reportPanel, "Validation Report");
-    addAndMakeVisible (devicePanel);
-    addAndMakeVisible (sourcePanel);
-    addAndMakeVisible (playbackPanel);
-    addAndMakeVisible (metadataPanel);
-    addAndMakeVisible (meterPanel);
-    addAndMakeVisible (warningPanel);
-    addAndMakeVisible (reportPanel);
+    configurePanel (queuePanel, "Track Queue");
+    addAndMakeVisible (transportRailPanel);
+    addAndMakeVisible (workspaceTabs);
+
+    workspaceTabs.setTabBarDepth (34);
+    workspaceTabs.addTab ("Files / Queue", juce::Colour (0xff151820), &filesQueueTab, false);
+    workspaceTabs.addTab ("Settings", juce::Colour (0xff151820), &settingsTab, false);
+    workspaceTabs.addTab ("Diagnostics", juce::Colour (0xff151820), &diagnosticsTab, false);
+
+    filesQueueTab.addAndMakeVisible (sourcePanel);
+    filesQueueTab.addAndMakeVisible (queuePanel);
+    settingsTab.addAndMakeVisible (devicePanel);
+    settingsTab.addAndMakeVisible (playbackPanel);
+    diagnosticsTab.addAndMakeVisible (metadataPanel);
+    diagnosticsTab.addAndMakeVisible (meterPanel);
+    diagnosticsTab.addAndMakeVisible (warningPanel);
+    diagnosticsTab.addAndMakeVisible (reportPanel);
+
+    albumArtPlaceholder.setText ("Album Art\nPlaceholder", juce::dontSendNotification);
+    albumArtPlaceholder.setJustificationType (juce::Justification::centred);
+    albumArtPlaceholder.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+    albumArtPlaceholder.setMinimumHorizontalScale (0.72f);
+    albumArtPlaceholder.setColour (juce::Label::backgroundColourId, juce::Colour (0xff1d222b));
+    albumArtPlaceholder.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.74f));
+    addAndMakeVisible (albumArtPlaceholder);
+
+    configureBodyLabel (nowPlayingStatus, 12.0f);
+    nowPlayingStatus.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.9f));
+    addAndMakeVisible (nowPlayingStatus);
 
     configureBodyLabel (deviceStatus, 13.0f);
     outputDeviceSelector.setTextWhenNothingSelected ("Select output device");
@@ -144,6 +308,9 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
 
     configureBodyLabel (sourceStatus, 12.0f);
     addAndMakeVisible (sourceStatus);
+
+    configureBodyLabel (queueStatus, 12.0f);
+    addAndMakeVisible (queueStatus);
 
     volumeLabel.setText ("Master volume", juce::dontSendNotification);
     volumeLabel.setJustificationType (juce::Justification::centredLeft);
@@ -214,9 +381,17 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     meterStatus.setMinimumHorizontalScale (0.65f);
     addAndMakeVisible (meterStatus);
 
+    configureBodyLabel (railMeterStatus, 10.0f);
+    railMeterStatus.setMinimumHorizontalScale (0.6f);
+    addAndMakeVisible (railMeterStatus);
+
     configureBodyLabel (warningStatus, 12.0f);
     warningStatus.setColour (juce::Label::textColourId, juce::Colours::khaki);
     addAndMakeVisible (warningStatus);
+
+    configureBodyLabel (railWarningStatus, 11.0f);
+    railWarningStatus.setColour (juce::Label::textColourId, juce::Colours::khaki);
+    addAndMakeVisible (railWarningStatus);
 
     reportButton.setButtonText ("Copy CSV report");
     reportButton.addListener (this);
@@ -225,7 +400,20 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     configureBodyLabel (reportStatus, 12.0f);
     addAndMakeVisible (reportStatus);
 
-    setSize (1100, 760);
+    filesQueueTab.addAndMakeVisible (openFileButton);
+    filesQueueTab.addAndMakeVisible (openFolderButton);
+    filesQueueTab.addAndMakeVisible (sourceStatus);
+    filesQueueTab.addAndMakeVisible (queueStatus);
+    settingsTab.addAndMakeVisible (outputDeviceSelector);
+    settingsTab.addAndMakeVisible (deviceStatus);
+    settingsTab.addAndMakeVisible (playbackStatus);
+    diagnosticsTab.addAndMakeVisible (metadataStatus);
+    diagnosticsTab.addAndMakeVisible (meterStatus);
+    diagnosticsTab.addAndMakeVisible (warningStatus);
+    diagnosticsTab.addAndMakeVisible (reportButton);
+    diagnosticsTab.addAndMakeVisible (reportStatus);
+
+    setSize (1240, 780);
     deviceManager.initialise (0, 2, nullptr, true);
     deviceManager.addChangeListener (this);
     attachAudioCallbackIfNeeded();
@@ -309,82 +497,103 @@ void WaveRelayAudioComponent::detachAudioCallbackIfNeeded()
 
 void WaveRelayAudioComponent::resized()
 {
-    auto area = getLocalBounds().reduced (28);
-    title.setBounds (area.removeFromTop (34));
-    buildLabel.setBounds (area.removeFromTop (18));
-    status.setBounds (area.removeFromTop (52));
-    area.removeFromTop (8);
+    auto area = getLocalBounds().reduced (18);
+    auto rail = area.removeFromLeft (318);
+    area.removeFromLeft (16);
 
-    auto topRow = area.removeFromTop (260);
-    const auto topPanelWidth = (topRow.getWidth() - 24) / 3;
-    auto leftTop = topRow.removeFromLeft (topPanelWidth);
-    topRow.removeFromLeft (12);
-    auto middleTop = topRow.removeFromLeft (topPanelWidth);
-    topRow.removeFromLeft (12);
-    auto rightTop = topRow;
+    transportRailPanel.setBounds (rail);
+    workspaceTabs.setBounds (area);
 
-    devicePanel.setBounds (leftTop);
-    sourcePanel.setBounds (middleTop);
-    playbackPanel.setBounds (rightTop);
+    auto railContent = rail.reduced (18, 24);
+    title.setBounds (railContent.removeFromTop (34));
+    buildLabel.setBounds (railContent.removeFromTop (18));
+    railContent.removeFromTop (6);
 
-    auto deviceContent = devicePanel.getBounds().reduced (18, 24);
-    outputDeviceSelector.setBounds (deviceContent.removeFromTop (30));
-    deviceContent.removeFromTop (8);
-    deviceStatus.setBounds (deviceContent);
+    const auto artSide = std::min (railContent.getWidth(), 150);
+    const auto artSlot = railContent.removeFromTop (artSide);
+    albumArtPlaceholder.setBounds (artSlot.withSizeKeepingCentre (artSide, artSide));
+    railContent.removeFromTop (8);
+
+    nowPlayingStatus.setBounds (railContent.removeFromTop (76));
+    railContent.removeFromTop (6);
+
+    auto transportButtons = railContent.removeFromTop (30);
+    const auto buttonWidth = (transportButtons.getWidth() - 12) / 3;
+    playButton.setBounds (transportButtons.removeFromLeft (buttonWidth));
+    transportButtons.removeFromLeft (6);
+    pauseButton.setBounds (transportButtons.removeFromLeft (buttonWidth));
+    transportButtons.removeFromLeft (6);
+    stopButton.setBounds (transportButtons);
+    railContent.removeFromTop (6);
+
+    auto seekArea = railContent.removeFromTop (28);
+    seekLabel.setBounds (seekArea.removeFromLeft (46));
+    seekSlider.setBounds (seekArea);
+    seekReadoutLabel.setBounds (railContent.removeFromTop (16));
+    railContent.removeFromTop (6);
+
+    auto volumeArea = railContent.removeFromTop (32);
+    volumeLabel.setBounds (volumeArea.removeFromLeft (96));
+    volumeSlider.setBounds (volumeArea);
+    railContent.removeFromTop (6);
+
+    auto modeArea = railContent.removeFromTop (28);
+    outputModeLabel.setBounds (modeArea.removeFromLeft (82));
+    oneToOneModeButton.setBounds (modeArea.removeFromLeft (96));
+    modeArea.removeFromLeft (6);
+    monoModeButton.setBounds (modeArea);
+    railContent.removeFromTop (8);
+
+    status.setBounds (railContent.removeFromTop (88));
+    railContent.removeFromTop (6);
+    railWarningStatus.setBounds (railContent.removeFromTop (60));
+    railContent.removeFromTop (6);
+    railMeterStatus.setBounds (railContent);
+
+    auto filesArea = filesQueueTab.getLocalBounds().reduced (16);
+    sourcePanel.setBounds (filesArea.removeFromTop (220));
+    filesArea.removeFromTop (12);
+    queuePanel.setBounds (filesArea);
+
     auto sourceContent = sourcePanel.getBounds().reduced (18, 24);
     auto sourceButtons = sourceContent.removeFromTop (30);
     openFileButton.setBounds (sourceButtons.removeFromLeft (118));
     sourceButtons.removeFromLeft (8);
     openFolderButton.setBounds (sourceButtons.removeFromLeft (150));
-    sourceContent.removeFromTop (8);
+    sourceContent.removeFromTop (10);
     sourceStatus.setBounds (sourceContent);
+    queueStatus.setBounds (queuePanel.getBounds().reduced (18, 24));
 
-    auto playbackContent = playbackPanel.getBounds().reduced (18, 24);
-    auto volumeArea = playbackContent.removeFromTop (38);
-    volumeLabel.setBounds (volumeArea.removeFromLeft (124));
-    volumeSlider.setBounds (volumeArea);
-    auto transportButtons = playbackContent.removeFromTop (30);
-    playButton.setBounds (transportButtons.removeFromLeft (72));
-    transportButtons.removeFromLeft (6);
-    pauseButton.setBounds (transportButtons.removeFromLeft (72));
-    transportButtons.removeFromLeft (6);
-    stopButton.setBounds (transportButtons.removeFromLeft (72));
-    playbackContent.removeFromTop (6);
-    auto modeArea = playbackContent.removeFromTop (30);
-    outputModeLabel.setBounds (modeArea.removeFromLeft (92));
-    oneToOneModeButton.setBounds (modeArea.removeFromLeft (104));
-    modeArea.removeFromLeft (6);
-    monoModeButton.setBounds (modeArea.removeFromLeft (116));
-    playbackContent.removeFromTop (6);
-    auto seekArea = playbackContent.removeFromTop (28);
-    seekLabel.setBounds (seekArea.removeFromLeft (46));
-    seekSlider.setBounds (seekArea);
-    seekReadoutLabel.setBounds (playbackContent.removeFromTop (18));
-    playbackContent.removeFromTop (4);
-    playbackStatus.setBounds (playbackContent);
+    auto settingsArea = settingsTab.getLocalBounds().reduced (16);
+    devicePanel.setBounds (settingsArea.removeFromTop (260));
+    settingsArea.removeFromTop (12);
+    playbackPanel.setBounds (settingsArea);
 
-    area.removeFromTop (12);
+    auto deviceContent = devicePanel.getBounds().reduced (18, 24);
+    outputDeviceSelector.setBounds (deviceContent.removeFromTop (30));
+    deviceContent.removeFromTop (10);
+    deviceStatus.setBounds (deviceContent);
+    playbackStatus.setBounds (playbackPanel.getBounds().reduced (18, 24));
 
-    auto middleRow = area.removeFromTop (150);
-    const auto panelWidth = (middleRow.getWidth() - 24) / 3;
-    auto metadataArea = middleRow.removeFromLeft (panelWidth);
-    middleRow.removeFromLeft (12);
-    auto warningArea = middleRow.removeFromLeft (panelWidth);
-    middleRow.removeFromLeft (12);
-    auto reportArea = middleRow;
+    auto diagnosticsArea = diagnosticsTab.getLocalBounds().reduced (16);
+    auto topDiagnostics = diagnosticsArea.removeFromTop (180);
+    const auto diagnosticPanelWidth = (topDiagnostics.getWidth() - 12) / 2;
+    warningPanel.setBounds (topDiagnostics.removeFromLeft (diagnosticPanelWidth));
+    topDiagnostics.removeFromLeft (12);
+    reportPanel.setBounds (topDiagnostics);
+    diagnosticsArea.removeFromTop (12);
 
-    metadataPanel.setBounds (metadataArea);
-    warningPanel.setBounds (warningArea);
-    reportPanel.setBounds (reportArea);
-    metadataStatus.setBounds (metadataPanel.getBounds().reduced (18, 24));
+    auto lowerDiagnostics = diagnosticsArea.removeFromTop (190);
+    metadataPanel.setBounds (lowerDiagnostics);
+    diagnosticsArea.removeFromTop (12);
+    meterPanel.setBounds (diagnosticsArea);
+
     warningStatus.setBounds (warningPanel.getBounds().reduced (18, 24));
     auto reportContent = reportPanel.getBounds().reduced (18, 24);
     reportButton.setBounds (reportContent.removeFromTop (30).removeFromLeft (150));
     reportContent.removeFromTop (8);
     reportStatus.setBounds (reportContent);
-
-    area.removeFromTop (12);
-    meterPanel.setBounds (area);
+    metadataStatus.setBounds (metadataPanel.getBounds().reduced (18, 24));
     meterStatus.setBounds (meterPanel.getBounds().reduced (18, 24));
 }
 
@@ -734,6 +943,13 @@ void WaveRelayAudioComponent::applySourcePreparationSnapshot (const wave_relay::
         return;
 
     if (snapshot.stage == wave_relay::ui::SourcePreparationStage::preparing
+        && latestPreparationSnapshot.requestId == snapshot.requestId
+        && latestPreparationSnapshot.hasTerminalResult())
+    {
+        return;
+    }
+
+    if (snapshot.stage == wave_relay::ui::SourcePreparationStage::preparing
         || snapshot.stage == wave_relay::ui::SourcePreparationStage::failed
         || snapshot.stage == wave_relay::ui::SourcePreparationStage::cancelled
         || snapshot.stage == wave_relay::ui::SourcePreparationStage::stale)
@@ -746,6 +962,7 @@ void WaveRelayAudioComponent::applySourcePreparationSnapshot (const wave_relay::
     latestSourceValidation = snapshot.validation;
     latestPreparedPlayback = snapshot.prepared;
     latestPreparationSnapshot = snapshot;
+    latestMetadataSidecar = snapshot.metadata;
     updateMetadataStatus();
 
     if (snapshot.stage == wave_relay::ui::SourcePreparationStage::completed)
@@ -1081,6 +1298,16 @@ void WaveRelayAudioComponent::updateSourceStatus()
         latestSourceValidation.summary = "No source selected.";
         sourceStatus.setText (wave_relay::ui::formatSourceValidationSummary (latestSourceValidation, {}),
                               juce::dontSendNotification);
+        nowPlayingStatus.setText (formatNowPlayingSummary (false,
+                                                            {},
+                                                            latestSourceValidation,
+                                                            latestMetadataSidecar),
+                                  juce::dontSendNotification);
+        queueStatus.setText (formatQueueSummary (false,
+                                                 {},
+                                                 latestSourceValidation,
+                                                 latestMetadataSidecar),
+                             juce::dontSendNotification);
         return;
     }
 
@@ -1090,20 +1317,51 @@ void WaveRelayAudioComponent::updateSourceStatus()
                               + "\n"
                               + runtimeSourceStatus,
                           juce::dontSendNotification);
+    nowPlayingStatus.setText (formatNowPlayingSummary (hasSelectedSource,
+                                                        latestSourcePath,
+                                                        latestSourceValidation,
+                                                        latestMetadataSidecar),
+                              juce::dontSendNotification);
+    queueStatus.setText (formatQueueSummary (hasSelectedSource,
+                                             latestSourcePath,
+                                             latestSourceValidation,
+                                             latestMetadataSidecar),
+                         juce::dontSendNotification);
 }
 
 void WaveRelayAudioComponent::updateMetadataStatus()
 {
-    latestMetadataSidecar.status = wave_relay::ui::MetadataSidecarStatus::missing;
-    latestMetadataSidecar.format = wave_relay::ui::MetadataSidecarFormat::none;
-    latestMetadataSidecar.path.clear();
-    latestMetadataSidecar.warnings.clear();
-
     if (! hasSelectedSource)
+    {
+        latestMetadataSidecar.status = wave_relay::ui::MetadataSidecarStatus::missing;
+        latestMetadataSidecar.format = wave_relay::ui::MetadataSidecarFormat::none;
+        latestMetadataSidecar.path.clear();
+        latestMetadataSidecar.title.clear();
+        latestMetadataSidecar.artist.clear();
+        latestMetadataSidecar.album.clear();
+        latestMetadataSidecar.notes.clear();
+        latestMetadataSidecar.albumArtPath.clear();
+        latestMetadataSidecar.declaredChannels = 0;
+        latestMetadataSidecar.unknownFieldCount = 0;
+        latestMetadataSidecar.albumArtExists = false;
+        latestMetadataSidecar.channelLabels.clear();
+        latestMetadataSidecar.warnings.clear();
         latestMetadataSidecar.warnings.push_back ("No source selected. Sidecars are display-only and parsed outside the audio callback.");
-
+    }
     metadataStatus.setText (wave_relay::ui::formatMetadataSidecarSummary (latestMetadataSidecar),
                             juce::dontSendNotification);
+    albumArtPlaceholder.setText (formatAlbumArtPlaceholder (latestMetadataSidecar),
+                                 juce::dontSendNotification);
+    nowPlayingStatus.setText (formatNowPlayingSummary (hasSelectedSource,
+                                                        latestSourcePath,
+                                                        latestSourceValidation,
+                                                        latestMetadataSidecar),
+                              juce::dontSendNotification);
+    queueStatus.setText (formatQueueSummary (hasSelectedSource,
+                                             latestSourcePath,
+                                             latestSourceValidation,
+                                             latestMetadataSidecar),
+                         juce::dontSendNotification);
     updateWarningStatus();
     updateReportStatus();
 }
@@ -1130,6 +1388,12 @@ void WaveRelayAudioComponent::updatePlaybackStatus()
 
     latestPlaybackSummary = wave_relay::ui::summarizePlaybackStatus (collectPlaybackStatus());
     transportStatusText = formatTransportStatus (playbackGraphState, state);
+    status.setText (formatRailTruth (playbackGraphState,
+                                     latestPlaybackSummary,
+                                     latestDeviceInput,
+                                     currentOutputMode,
+                                     transportStatusText),
+                    juce::dontSendNotification);
     playbackStatus.setText (wave_relay::ui::formatPlaybackStatus (latestPlaybackSummary)
                                 + "\n"
                                 + transportStatusText,
@@ -1141,8 +1405,9 @@ void WaveRelayAudioComponent::updatePlaybackStatus()
 
 void WaveRelayAudioComponent::updateMeterStatus()
 {
-    meterStatus.setText (wave_relay::ui::formatMeterSnapshot (playbackEngine.readMeterSnapshot()),
-                         juce::dontSendNotification);
+    const auto meterText = wave_relay::ui::formatMeterSnapshot (playbackEngine.readMeterSnapshot());
+    meterStatus.setText (meterText, juce::dontSendNotification);
+    railMeterStatus.setText (meterText, juce::dontSendNotification);
 }
 
 void WaveRelayAudioComponent::updateWarningStatus()
@@ -1158,9 +1423,16 @@ void WaveRelayAudioComponent::updateWarningStatus()
         warnings.push_back (latestMetadataSidecar.warnings.front());
 
     if (warnings.empty())
+    {
         warningStatus.setText ("No warnings from current display state.", juce::dontSendNotification);
+        railWarningStatus.setText ("Warning: none", juce::dontSendNotification);
+    }
     else
-        warningStatus.setText (joinWarnings (warnings), juce::dontSendNotification);
+    {
+        const auto warningText = joinWarnings (warnings);
+        warningStatus.setText (warningText, juce::dontSendNotification);
+        railWarningStatus.setText (std::string ("Warning:\n") + firstLine (warnings.front()), juce::dontSendNotification);
+    }
 }
 
 wave_relay::ui::ValidationReportSnapshot WaveRelayAudioComponent::buildCurrentReportSnapshot() const

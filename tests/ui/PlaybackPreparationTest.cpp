@@ -152,6 +152,9 @@ int main()
         ok = expect (! preparing.isCurrent (2), "older request id should be stale after replacement") && ok;
         ok = expect (wave_relay::ui::formatSourcePreparationStatus (preparing).find ("Playback handoff: disconnected") != std::string::npos,
                      "preparation status should state playback is disconnected") && ok;
+        ok = expect (! preparing.metadata.warnings.empty()
+                         && preparing.metadata.warnings.front().find ("pending") != std::string::npos,
+                     "preparing snapshot should mark metadata discovery as pending") && ok;
     }
 
     {
@@ -167,6 +170,8 @@ int main()
         ok = expect (completed.decodedMemory.isDecoded(), "completed preparation should include decoded memory source") && ok;
         ok = expect (completed.decodedMemory.audio != nullptr, "decoded memory source should own an audio buffer") && ok;
         ok = expect (completed.decodedMemory.audio->getNumChannels() == 2, "decoded stereo source should keep source channels") && ok;
+        ok = expect (completed.metadata.status == wave_relay::ui::MetadataSidecarStatus::missing,
+                     "completed preparation should carry metadata discovery result") && ok;
         ok = expect (near (completed.decodedMemory.audio->getSample (0, 0), 0.25f),
                      "decoded stereo source should preserve channel 1 sample data") && ok;
         ok = expect (near (completed.decodedMemory.audio->getSample (1, 0), 0.125f),
@@ -175,6 +180,34 @@ int main()
                      "completed preparation status should expose stopped runtime handoff") && ok;
         ok = expect (completed.progressCompleted == completed.progressTotal,
                      "completed preparation should finish bounded progress") && ok;
+    }
+
+    {
+        const auto tempRoot = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                  .getChildFile ("wave-relay-prep-metadata-test");
+        tempRoot.deleteRecursively();
+        tempRoot.createDirectory();
+
+        const auto source = fixtureRoot().getChildFile ("single/stereo_amplitude_48k_16bit.wav");
+        const auto copiedSource = tempRoot.getChildFile ("sidecar_source.wav");
+        source.copyFileTo (copiedSource);
+        tempRoot.getChildFile ("sidecar_source.json")
+            .replaceWithText ("{\"title\":\"Prepared Metadata\",\"artist\":\"Sonic Sphere\",\"album\":\"Prepared Album\"}");
+
+        const auto completed = wave_relay::ui::prepareSelectedSourceNow (
+            6,
+            wave_relay::ui::SourceKind::singleFile,
+            copiedSource.getFullPathName().toStdString());
+
+        ok = expect (completed.stage == wave_relay::ui::SourcePreparationStage::completed,
+                     "valid source with sidecar should complete preparation") && ok;
+        ok = expect (completed.metadata.isValid(), "completed preparation should carry valid sidecar metadata") && ok;
+        ok = expect (completed.metadata.title == "Prepared Metadata",
+                     "prepared snapshot should carry sidecar title") && ok;
+        ok = expect (completed.metadata.album == "Prepared Album",
+                     "prepared snapshot should carry sidecar album") && ok;
+
+        tempRoot.deleteRecursively();
     }
 
     {

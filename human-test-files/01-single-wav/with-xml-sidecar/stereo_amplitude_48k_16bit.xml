@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<waveRelayFixture>
+  <title>Wave Relay Fixture</title>
+  <artist>Sonic Sphere</artist>
+  <album>Wave Relay Test Album</album>
+  <channels>32</channels>
+  <albumArt>artwork/fixture-cover.png</albumArt>
+  <notes>Display-only sidecar metadata fixture.</notes>
+</waveRelayFixture>
