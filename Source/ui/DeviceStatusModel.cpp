@@ -48,15 +48,15 @@ DeviceStatusSummary summarizeDeviceStatus (const DeviceStatusInput& input)
     else if (summary.hasLogical32Output)
         summary.statusText = "32-channel-capable output is visible. Physical Sonic Sphere proof is not verified.";
     else if (summary.hasStereoOutput)
-        summary.statusText = "Stereo output is visible. 32-channel production output is not available on the current device.";
+        summary.statusText = "Stereo output is visible. 1:1 partial playback is available, but full-width 32-channel proof is not available on the current device.";
     else
         summary.statusText = "Current output device has fewer than 2 visible output channels.";
 
     if (! summary.hasLogical32Output)
-        summary.warnings.push_back ("Insufficient visible outputs for 32-channel 1:1 playback.");
+        summary.warnings.push_back ("Insufficient visible outputs for full-width 32-channel 1:1 proof.");
 
     if (summary.hasCurrentDevice && input.activeOutputChannels < 32)
-        summary.warnings.push_back ("Insufficient active outputs for 32-channel 1:1 playback.");
+        summary.warnings.push_back ("Insufficient active outputs for full-width 32-channel 1:1 proof; partial 1:1 playback can use the active channels.");
 
     summary.warnings.push_back ("Physical Sonic Sphere/Dante output proof is missing until hardware route verification passes.");
 

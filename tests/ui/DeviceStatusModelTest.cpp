@@ -38,7 +38,7 @@ int main()
         ok = expect (summary.hasCurrentDevice, "built-in output should report current device") && ok;
         ok = expect (summary.hasStereoOutput, "built-in output should report stereo output") && ok;
         ok = expect (! summary.hasLogical32Output, "built-in output should not report 32-channel output") && ok;
-        ok = expect (! summary.warnings.empty(), "built-in output should warn that production output is insufficient") && ok;
+        ok = expect (! summary.warnings.empty(), "built-in output should warn that full-width production proof is unavailable") && ok;
     }
 
     {
@@ -73,8 +73,8 @@ int main()
 
         const auto text = wave_relay::ui::formatDeviceStatus (input);
         ok = expect (text.find ("Warnings:") != std::string::npos, "formatted device status should render warnings") && ok;
-        ok = expect (text.find ("Insufficient visible outputs") != std::string::npos,
-                     "formatted device status should render insufficient-output warning") && ok;
+        ok = expect (text.find ("full-width 32-channel 1:1 proof") != std::string::npos,
+                     "formatted device status should render full-width proof warning") && ok;
     }
 
     if (! ok)

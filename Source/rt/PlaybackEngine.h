@@ -43,6 +43,7 @@ public:
 
     void prepare (int samplesPerBlockExpected, double sampleRate);
     void release();
+    void releaseAudioDeviceResources() noexcept;
 
     // Call these from UI/background setup code only, never from the audio callback.
     void setPreparedSource (juce::PositionableAudioSource* source,
@@ -51,6 +52,7 @@ public:
                             double sourceSampleRate = 0.0);
     void clearPreparedSource() noexcept;
     void setOutputModeOutsideCallback (PlaybackOutputMode mode) noexcept;
+    void setActiveOutputChannelsOutsideCallback (int activeOutputChannels) noexcept;
     void setMasterGainOutsideCallback (float linearGain) noexcept;
     bool requestSeekOutsideCallback (juce::int64 targetSample) noexcept;
     void startOutsideCallback() noexcept;
@@ -70,6 +72,7 @@ public:
         return snapshot;
     }
     bool isPlayRequested() const noexcept { return shouldPlay.load (std::memory_order_relaxed); }
+    bool hasPreparedSource() const noexcept { return preparedSource != nullptr; }
     juce::int64 getNextReadPosition() const noexcept { return nextReadPosition.load (std::memory_order_relaxed); }
     juce::int64 getSourceLengthSamples() const noexcept { return sourceLengthSamples.load (std::memory_order_relaxed); }
     int getPreparedBlockSize() const noexcept { return preparedBlockSize; }
@@ -84,17 +87,21 @@ private:
                               int numSamples) noexcept;
 
     bool outputCapacityIsSufficient (int numOutputChannels) const noexcept;
+    int oneToOneOutputChannelsToRender (int numOutputChannels) const noexcept;
     int requiredOutputChannels() const noexcept;
     void renderPreparedSourceToOutputs (float* const* outputChannels,
+                                        int numOutputChannels,
                                         int startSample,
                                         int numSamples) noexcept;
     void renderOneToOneFromScratch (float* const* outputChannels,
+                                    int numOutputChannels,
                                     int startSample,
                                     int numSamples) noexcept;
     void renderMonoDownmixFromScratch (float* const* outputChannels,
                                        int startSample,
                                        int numSamples) noexcept;
     void applyMasterGainToRenderedOutputs (float* const* outputChannels,
+                                           int numOutputChannels,
                                            int startSample,
                                            int numSamples) noexcept;
 

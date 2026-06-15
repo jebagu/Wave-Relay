@@ -36,29 +36,60 @@ std::string joinWarnings (const std::vector<std::string>& warnings)
     return output.str();
 }
 
-std::string formatTransportStatus (const wave_relay::rt::OneToOnePlaybackState& state,
-                                   bool playRequested)
+bool isStableRuntimeGraphState (wave_relay::ui::PlaybackGraphState state) noexcept
 {
-    switch (state.status)
+    return state == wave_relay::ui::PlaybackGraphState::ReadyStopped
+           || state == wave_relay::ui::PlaybackGraphState::Playing
+           || state == wave_relay::ui::PlaybackGraphState::Paused
+           || state == wave_relay::ui::PlaybackGraphState::Ended;
+}
+
+std::string formatTransportStatus (wave_relay::ui::PlaybackGraphState graphState,
+                                   const wave_relay::rt::OneToOnePlaybackState& engineState)
+{
+    if (engineState.status == wave_relay::rt::OneToOnePlaybackStatus::blockTooLarge)
+        return "Transport: blocked - callback block too large\nGraph: " + wave_relay::ui::playbackGraphStateName (graphState);
+
+    std::string text;
+
+    switch (graphState)
     {
-        case wave_relay::rt::OneToOnePlaybackStatus::noPreparedSource:
-            return "Transport: stopped - no prepared source";
-        case wave_relay::rt::OneToOnePlaybackStatus::blockedInsufficientOutputs:
-            return "Transport: blocked - insufficient active outputs";
-        case wave_relay::rt::OneToOnePlaybackStatus::blockTooLarge:
-            return "Transport: blocked - callback block too large";
-        case wave_relay::rt::OneToOnePlaybackStatus::playing:
-            return playRequested ? "Transport: playing" : "Transport: stopped";
-        case wave_relay::rt::OneToOnePlaybackStatus::ended:
-            return "Transport: ended";
-        case wave_relay::rt::OneToOnePlaybackStatus::stopped:
+        case wave_relay::ui::PlaybackGraphState::NoSource:
+            text = "Transport: stopped - no prepared source";
+            break;
+        case wave_relay::ui::PlaybackGraphState::PreparingSource:
+            text = "Transport: preparing source";
+            break;
+        case wave_relay::ui::PlaybackGraphState::ReplacingSource:
+            text = "Transport: replacing source";
+            break;
+        case wave_relay::ui::PlaybackGraphState::ReadyStopped:
+            text = "Transport: stopped";
+            break;
+        case wave_relay::ui::PlaybackGraphState::Playing:
+            text = "Transport: playing";
+            break;
+        case wave_relay::ui::PlaybackGraphState::Paused:
+            text = "Transport: paused";
+            break;
+        case wave_relay::ui::PlaybackGraphState::Ended:
+            text = "Transport: ended";
+            break;
+        case wave_relay::ui::PlaybackGraphState::InvalidSource:
+            text = "Transport: stopped - invalid source";
+            break;
+        case wave_relay::ui::PlaybackGraphState::BlockedInsufficientOutputs:
+            text = "Transport: blocked - no active output channels";
+            break;
+        case wave_relay::ui::PlaybackGraphState::BlockedSrcUnavailable:
+            text = "Transport: blocked - SRC unavailable";
+            break;
+        case wave_relay::ui::PlaybackGraphState::BlockedNoOutputDevice:
+            text = "Transport: blocked - no output device";
             break;
     }
 
-    if (state.nextReadPosition > 0 && state.nextReadPosition < state.sourceLengthSamples)
-        return "Transport: paused";
-
-    return "Transport: stopped";
+    return text + "\nGraph: " + wave_relay::ui::playbackGraphStateName (graphState);
 }
 } // namespace
 
@@ -97,6 +128,10 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     addAndMakeVisible (reportPanel);
 
     configureBodyLabel (deviceStatus, 13.0f);
+    outputDeviceSelector.setTextWhenNothingSelected ("Select output device");
+    outputDeviceSelector.setTextWhenNoChoicesAvailable ("No output devices");
+    outputDeviceSelector.addListener (this);
+    addAndMakeVisible (outputDeviceSelector);
     addAndMakeVisible (deviceStatus);
 
     openFileButton.setButtonText ("Open WAV file");
@@ -209,6 +244,7 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
 WaveRelayAudioComponent::~WaveRelayAudioComponent()
 {
     stopTimer();
+    outputDeviceSelector.removeListener (this);
     reportButton.removeListener (this);
     seekSlider.removeListener (this);
     monoModeButton.removeListener (this);
@@ -244,7 +280,7 @@ void WaveRelayAudioComponent::getNextAudioBlock (const juce::AudioSourceChannelI
 
 void WaveRelayAudioComponent::releaseResources()
 {
-    playbackEngine.release();
+    playbackEngine.releaseAudioDeviceResources();
     kernel.release();
 }
 
@@ -291,7 +327,10 @@ void WaveRelayAudioComponent::resized()
     sourcePanel.setBounds (middleTop);
     playbackPanel.setBounds (rightTop);
 
-    deviceStatus.setBounds (devicePanel.getBounds().reduced (18, 24));
+    auto deviceContent = devicePanel.getBounds().reduced (18, 24);
+    outputDeviceSelector.setBounds (deviceContent.removeFromTop (30));
+    deviceContent.removeFromTop (8);
+    deviceStatus.setBounds (deviceContent);
     auto sourceContent = sourcePanel.getBounds().reduced (18, 24);
     auto sourceButtons = sourceContent.removeFromTop (30);
     openFileButton.setBounds (sourceButtons.removeFromLeft (118));
@@ -351,7 +390,7 @@ void WaveRelayAudioComponent::resized()
 
 void WaveRelayAudioComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
-    if (source == &deviceManager)
+    if (source == &deviceManager && ! outputDeviceSwitchInProgress)
         updateDeviceStatus();
 }
 
@@ -398,16 +437,33 @@ void WaveRelayAudioComponent::buttonClicked (juce::Button* button)
     {
         if (runtimeTransportIsAvailable())
         {
+            const auto policyState = evaluateCurrentGraphPolicy();
+            if (wave_relay::ui::playbackGraphStateIsBlocked (policyState))
+            {
+                playbackEngine.stopOutsideCallback();
+                playbackGraphState = policyState;
+                updatePlaybackStatus();
+                updateTransportControls();
+                return;
+            }
+
             const auto state = playbackEngine.getState();
-            if (state.status == wave_relay::rt::OneToOnePlaybackStatus::ended
+            if (playbackGraphState == wave_relay::ui::PlaybackGraphState::Ended
+                || state.status == wave_relay::rt::OneToOnePlaybackStatus::ended
                 || (state.sourceLengthSamples > 0 && state.nextReadPosition >= state.sourceLengthSamples))
             {
                 seekRuntimeSourceOutsideCallback (0);
             }
 
             playbackEngine.startOutsideCallback();
+            playbackGraphState = wave_relay::ui::PlaybackGraphState::Playing;
             updatePlaybackStatus();
             updateTransportControls();
+        }
+        else
+        {
+            playbackGraphState = wave_relay::ui::PlaybackGraphState::NoSource;
+            updatePlaybackStatus();
         }
     }
     else if (button == &pauseButton)
@@ -478,6 +534,22 @@ void WaveRelayAudioComponent::buttonClicked (juce::Button* button)
     }
 }
 
+void WaveRelayAudioComponent::comboBoxChanged (juce::ComboBox* comboBox)
+{
+    if (comboBox != &outputDeviceSelector || updatingOutputDeviceSelector)
+        return;
+
+    const auto selectedId = outputDeviceSelector.getSelectedId();
+    const auto selectedIndex = selectedId - 1;
+
+    if (selectedIndex < 0
+        || selectedIndex >= static_cast<int> (latestDeviceInput.availableOutputDeviceNames.size()))
+        return;
+
+    applySelectedOutputDeviceOutsideCallback (
+        juce::String (latestDeviceInput.availableOutputDeviceNames[static_cast<std::size_t> (selectedIndex)]));
+}
+
 wave_relay::ui::DeviceStatusInput WaveRelayAudioComponent::collectDeviceStatus()
 {
     wave_relay::ui::DeviceStatusInput input;
@@ -512,13 +584,14 @@ wave_relay::ui::PlaybackStatusInput WaveRelayAudioComponent::collectPlaybackStat
     const auto state = playbackEngine.getState();
 
     input.sourcePrepared = runtimeSourceConnected && state.sourceChannels > 0;
+    input.hasOutputDevice = latestDeviceSummary.hasCurrentDevice;
     input.outputMode = currentOutputMode;
     input.masterGain = playbackEngine.getMasterGainTarget();
     input.sourceChannels = state.sourceChannels;
     input.routedChannels = state.routedChannels;
-    input.activeOutputChannels = state.activeOutputChannels;
+    input.activeOutputChannels = latestDeviceInput.activeOutputChannels;
     input.sourceSampleRate = state.sourceSampleRate;
-    input.deviceSampleRate = playbackEngine.getPreparedSampleRate();
+    input.deviceSampleRate = latestDeviceInput.sampleRate > 0.0 ? latestDeviceInput.sampleRate : playbackEngine.getPreparedSampleRate();
     input.srcActive = false;
     input.srcAvailable = false;
     return input;
@@ -528,10 +601,131 @@ void WaveRelayAudioComponent::updateDeviceStatus()
 {
     latestDeviceInput = collectDeviceStatus();
     latestDeviceSummary = wave_relay::ui::summarizeDeviceStatus (latestDeviceInput);
-    deviceStatus.setText (wave_relay::ui::formatDeviceStatus (latestDeviceInput),
-                          juce::dontSendNotification);
+    updateOutputDeviceSelector();
+    updateEngineActiveOutputChannelsOutsideCallback();
+    updateGraphStateForCurrentPolicy (true);
+    updateDeviceStatusLabel();
+    updatePlaybackStatus();
     updateWarningStatus();
     updateReportStatus();
+}
+
+void WaveRelayAudioComponent::updateOutputDeviceSelector()
+{
+    updatingOutputDeviceSelector = true;
+    outputDeviceSelector.clear (juce::dontSendNotification);
+
+    auto selectedId = 0;
+    auto itemId = 1;
+
+    for (const auto& name : latestDeviceInput.availableOutputDeviceNames)
+    {
+        outputDeviceSelector.addItem (juce::String (name), itemId);
+
+        if (name == latestDeviceInput.currentDeviceName && selectedId == 0)
+            selectedId = itemId;
+
+        ++itemId;
+    }
+
+    outputDeviceSelector.setEnabled (! latestDeviceInput.availableOutputDeviceNames.empty());
+    outputDeviceSelector.setSelectedId (selectedId, juce::dontSendNotification);
+    updatingOutputDeviceSelector = false;
+}
+
+void WaveRelayAudioComponent::applySelectedOutputDeviceOutsideCallback (const juce::String& outputDeviceName)
+{
+    if (outputDeviceName.isEmpty())
+        return;
+
+    if (outputDeviceName.toStdString() == latestDeviceInput.currentDeviceName)
+    {
+        outputDeviceSelectionStatus = "Device selection: already using " + outputDeviceName.toStdString() + ".";
+        updateDeviceStatusLabel();
+        return;
+    }
+
+    const auto priorState = playbackGraphState;
+    const auto wasPlaying = priorState == wave_relay::ui::PlaybackGraphState::Playing
+                            && playbackEngine.isPlayRequested();
+    const auto wasPaused = priorState == wave_relay::ui::PlaybackGraphState::Paused;
+    const auto hadRuntimeSource = runtimeSourceConnected;
+
+    outputDeviceSwitchInProgress = true;
+
+    if (hadRuntimeSource)
+        detachAudioCallbackIfNeeded();
+
+    playbackEngine.stopOutsideCallback();
+
+    auto setup = deviceManager.getAudioDeviceSetup();
+    setup.outputDeviceName = outputDeviceName;
+    const auto error = deviceManager.setAudioDeviceSetup (setup, true);
+
+    latestDeviceInput = collectDeviceStatus();
+    latestDeviceSummary = wave_relay::ui::summarizeDeviceStatus (latestDeviceInput);
+    updateOutputDeviceSelector();
+
+    if (hadRuntimeSource)
+        playbackEngine.setActiveOutputChannelsOutsideCallback (latestDeviceInput.activeOutputChannels);
+
+    const auto policyState = evaluateCurrentGraphPolicy();
+    const auto switchSucceeded = error.isEmpty();
+
+    if (wave_relay::ui::playbackGraphStateIsBlocked (policyState))
+    {
+        playbackEngine.stopOutsideCallback();
+        playbackGraphState = policyState;
+    }
+    else if (switchSucceeded && wasPlaying)
+    {
+        playbackEngine.startOutsideCallback();
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::Playing;
+    }
+    else if (wasPaused || (! switchSucceeded && wasPlaying))
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::Paused;
+    }
+    else if (policyState == wave_relay::ui::PlaybackGraphState::NoSource)
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::NoSource;
+    }
+    else
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::ReadyStopped;
+    }
+
+    if (hadRuntimeSource)
+        attachAudioCallbackIfNeeded();
+
+    outputDeviceSwitchInProgress = false;
+
+    if (switchSucceeded)
+    {
+        outputDeviceSelectionStatus = "Device selection: switched to "
+                                      + latestDeviceInput.currentDeviceName
+                                      + (wasPlaying && playbackGraphState == wave_relay::ui::PlaybackGraphState::Playing
+                                             ? " and resumed playback."
+                                             : ".");
+    }
+    else
+    {
+        outputDeviceSelectionStatus = "Device selection failed: " + error.toStdString();
+    }
+
+    updateDeviceStatusLabel();
+    updatePlaybackStatus();
+    updateMeterStatus();
+    updateWarningStatus();
+    updateReportStatus();
+}
+
+void WaveRelayAudioComponent::updateDeviceStatusLabel()
+{
+    deviceStatus.setText (wave_relay::ui::formatDeviceStatus (latestDeviceInput)
+                              + "\n"
+                              + outputDeviceSelectionStatus,
+                          juce::dontSendNotification);
 }
 
 void WaveRelayAudioComponent::applySourcePreparationSnapshot (const wave_relay::ui::SourcePreparationSnapshot& snapshot)
@@ -555,7 +749,23 @@ void WaveRelayAudioComponent::applySourcePreparationSnapshot (const wave_relay::
     updateMetadataStatus();
 
     if (snapshot.stage == wave_relay::ui::SourcePreparationStage::completed)
+    {
         connectRuntimeSourceOutsideCallback (snapshot);
+        updateGraphStateForCurrentPolicy (false);
+    }
+    else if (snapshot.stage == wave_relay::ui::SourcePreparationStage::preparing)
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::PreparingSource;
+    }
+    else if (snapshot.stage == wave_relay::ui::SourcePreparationStage::failed)
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::InvalidSource;
+    }
+    else if (snapshot.stage == wave_relay::ui::SourcePreparationStage::cancelled
+             || snapshot.stage == wave_relay::ui::SourcePreparationStage::stale)
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::NoSource;
+    }
 
     updateSourceStatus();
     updatePlaybackStatus();
@@ -575,6 +785,7 @@ void WaveRelayAudioComponent::clearRuntimeSourceOutsideCallback (bool reattachCa
     runtimeSourceStatus = "Runtime source handoff: disconnected.";
     runtimeSourceLengthSamples = 0;
     transportStatusText = "Transport: stopped";
+    playbackGraphState = wave_relay::ui::PlaybackGraphState::NoSource;
     updateTransportControls();
     updateSeekProgressDisplay();
 
@@ -593,6 +804,7 @@ void WaveRelayAudioComponent::connectRuntimeSourceOutsideCallback (const wave_re
     runtimeSourceConnected = false;
     runtimeSourceLengthSamples = 0;
     transportStatusText = "Transport: stopped";
+    playbackGraphState = wave_relay::ui::PlaybackGraphState::ReplacingSource;
     updateTransportControls();
     updateSeekProgressDisplay();
 
@@ -626,6 +838,7 @@ void WaveRelayAudioComponent::connectRuntimeSourceOutsideCallback (const wave_re
     playbackEngine.setOutputModeOutsideCallback (currentOutputMode);
     playbackEngine.stopOutsideCallback();
     runtimeSourceConnected = true;
+    playbackGraphState = wave_relay::ui::PlaybackGraphState::ReadyStopped;
     transportStatusText = "Transport: stopped";
     updateTransportControls();
     updateSeekProgressDisplay();
@@ -634,18 +847,64 @@ void WaveRelayAudioComponent::connectRuntimeSourceOutsideCallback (const wave_re
 
 bool WaveRelayAudioComponent::runtimeTransportIsAvailable() const noexcept
 {
+    const auto state = playbackEngine.getState();
     return runtimeSourceConnected
            && runtimeMemorySource != nullptr
-           && runtimeSourceLengthSamples > 0;
+           && runtimeSourceLengthSamples > 0
+           && playbackEngine.hasPreparedSource()
+           && state.sourceChannels > 0
+           && state.sourceLengthSamples > 0;
+}
+
+wave_relay::ui::PlaybackGraphState WaveRelayAudioComponent::evaluateCurrentGraphPolicy() const
+{
+    return wave_relay::ui::evaluatePlaybackGraphPolicy (collectPlaybackStatus());
+}
+
+void WaveRelayAudioComponent::updateGraphStateForCurrentPolicy (bool preserveActiveTransport)
+{
+    const auto policyState = evaluateCurrentGraphPolicy();
+
+    if (policyState == wave_relay::ui::PlaybackGraphState::NoSource)
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::NoSource;
+        return;
+    }
+
+    if (wave_relay::ui::playbackGraphStateIsBlocked (policyState))
+    {
+        playbackEngine.stopOutsideCallback();
+        playbackGraphState = policyState;
+        return;
+    }
+
+    if (preserveActiveTransport && playbackGraphState == wave_relay::ui::PlaybackGraphState::Playing && playbackEngine.isPlayRequested())
+        return;
+
+    if (isStableRuntimeGraphState (playbackGraphState))
+        return;
+
+    playbackGraphState = wave_relay::ui::PlaybackGraphState::ReadyStopped;
+}
+
+void WaveRelayAudioComponent::updateEngineActiveOutputChannelsOutsideCallback()
+{
+    if (! runtimeSourceConnected)
+        return;
+
+    detachAudioCallbackIfNeeded();
+    playbackEngine.setActiveOutputChannelsOutsideCallback (latestDeviceInput.activeOutputChannels);
+    attachAudioCallbackIfNeeded();
 }
 
 void WaveRelayAudioComponent::updateTransportControls()
 {
     const auto available = runtimeTransportIsAvailable();
+    const auto blocked = wave_relay::ui::playbackGraphStateIsBlocked (playbackGraphState);
     playButton.setEnabled (available);
-    pauseButton.setEnabled (available && playbackEngine.isPlayRequested());
+    pauseButton.setEnabled (available && playbackGraphState == wave_relay::ui::PlaybackGraphState::Playing);
     stopButton.setEnabled (available);
-    seekSlider.setEnabled (available);
+    seekSlider.setEnabled (available && ! blocked);
 
     const auto rangeEnd = static_cast<double> (std::max<juce::int64> (1, runtimeSourceLengthSamples));
     seekSlider.setRange (0.0, rangeEnd, 1.0);
@@ -684,8 +943,41 @@ void WaveRelayAudioComponent::updateSeekProgressDisplay()
 
 void WaveRelayAudioComponent::setOutputModeOutsideCallback (wave_relay::rt::PlaybackOutputMode mode)
 {
+    const auto priorState = playbackGraphState;
+    const auto wasPlaying = priorState == wave_relay::ui::PlaybackGraphState::Playing && playbackEngine.isPlayRequested();
     currentOutputMode = mode;
+    if (runtimeSourceConnected)
+        detachAudioCallbackIfNeeded();
+
     playbackEngine.setOutputModeOutsideCallback (mode);
+
+    if (runtimeSourceConnected)
+        attachAudioCallbackIfNeeded();
+
+    const auto policyState = evaluateCurrentGraphPolicy();
+    if (policyState == wave_relay::ui::PlaybackGraphState::NoSource)
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::NoSource;
+    }
+    else if (wave_relay::ui::playbackGraphStateIsBlocked (policyState))
+    {
+        playbackEngine.stopOutsideCallback();
+        playbackGraphState = policyState;
+    }
+    else if (wasPlaying)
+    {
+        playbackEngine.startOutsideCallback();
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::Playing;
+    }
+    else if (priorState == wave_relay::ui::PlaybackGraphState::Paused)
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::Paused;
+    }
+    else
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::ReadyStopped;
+    }
+
     updateOutputModeControls();
     updatePlaybackStatus();
     updateWarningStatus();
@@ -706,6 +998,7 @@ void WaveRelayAudioComponent::pauseRuntimeSourceOutsideCallback()
         return;
 
     playbackEngine.stopOutsideCallback();
+    playbackGraphState = wave_relay::ui::PlaybackGraphState::Paused;
     updatePlaybackStatus();
     updateMeterStatus();
     updateTransportControls();
@@ -720,6 +1013,7 @@ void WaveRelayAudioComponent::stopRuntimeSourceOutsideCallback()
     playbackEngine.stopOutsideCallback();
     playbackEngine.requestSeekOutsideCallback (0);
     attachAudioCallbackIfNeeded();
+    playbackGraphState = wave_relay::ui::PlaybackGraphState::ReadyStopped;
 
     updatingSeekSlider = true;
     seekSlider.setValue (0.0, juce::dontSendNotification);
@@ -734,8 +1028,12 @@ void WaveRelayAudioComponent::seekRuntimeSourceOutsideCallback (juce::int64 targ
     if (! runtimeTransportIsAvailable())
         return;
 
+    if (wave_relay::ui::playbackGraphStateIsBlocked (playbackGraphState))
+        return;
+
     const auto clampedTarget = std::clamp<juce::int64> (targetSample, 0, runtimeSourceLengthSamples);
-    const auto wasPlaying = playbackEngine.isPlayRequested();
+    const auto returnState = playbackGraphState;
+    const auto wasPlaying = returnState == wave_relay::ui::PlaybackGraphState::Playing && playbackEngine.isPlayRequested();
     detachAudioCallbackIfNeeded();
     playbackEngine.requestSeekOutsideCallback (clampedTarget);
     attachAudioCallbackIfNeeded();
@@ -743,8 +1041,31 @@ void WaveRelayAudioComponent::seekRuntimeSourceOutsideCallback (juce::int64 targ
     updatingSeekSlider = true;
     seekSlider.setValue (static_cast<double> (clampedTarget), juce::dontSendNotification);
     updatingSeekSlider = false;
-    if (wasPlaying)
+
+    const auto policyState = evaluateCurrentGraphPolicy();
+    if (wave_relay::ui::playbackGraphStateIsBlocked (policyState))
+    {
+        playbackEngine.stopOutsideCallback();
+        playbackGraphState = policyState;
+    }
+    else if (runtimeSourceLengthSamples > 0 && clampedTarget >= runtimeSourceLengthSamples)
+    {
+        playbackEngine.stopOutsideCallback();
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::Ended;
+    }
+    else if (wasPlaying)
+    {
         playbackEngine.startOutsideCallback();
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::Playing;
+    }
+    else if (returnState == wave_relay::ui::PlaybackGraphState::Paused)
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::Paused;
+    }
+    else
+    {
+        playbackGraphState = wave_relay::ui::PlaybackGraphState::ReadyStopped;
+    }
 
     updatePlaybackStatus();
     updateMeterStatus();
@@ -789,9 +1110,26 @@ void WaveRelayAudioComponent::updateMetadataStatus()
 
 void WaveRelayAudioComponent::updatePlaybackStatus()
 {
-    latestPlaybackSummary = wave_relay::ui::summarizePlaybackStatus (collectPlaybackStatus());
     const auto state = playbackEngine.getState();
-    transportStatusText = formatTransportStatus (state, playbackEngine.isPlayRequested());
+    if (runtimeTransportIsAvailable())
+    {
+        if (state.status == wave_relay::rt::OneToOnePlaybackStatus::ended)
+        {
+            playbackGraphState = wave_relay::ui::PlaybackGraphState::Ended;
+        }
+        else if (state.status == wave_relay::rt::OneToOnePlaybackStatus::blockedInsufficientOutputs)
+        {
+            playbackEngine.stopOutsideCallback();
+            playbackGraphState = wave_relay::ui::PlaybackGraphState::BlockedInsufficientOutputs;
+        }
+        else
+        {
+            updateGraphStateForCurrentPolicy (true);
+        }
+    }
+
+    latestPlaybackSummary = wave_relay::ui::summarizePlaybackStatus (collectPlaybackStatus());
+    transportStatusText = formatTransportStatus (playbackGraphState, state);
     playbackStatus.setText (wave_relay::ui::formatPlaybackStatus (latestPlaybackSummary)
                                 + "\n"
                                 + transportStatusText,

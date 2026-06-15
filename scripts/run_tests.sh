@@ -14,6 +14,7 @@ METER_HANDOFF_BIN="$BUILD_DIR/meter-handoff-test"
 DEVICE_BIN="$BUILD_DIR/device-status-model-test"
 SOURCE_VALIDATION_BIN="$BUILD_DIR/source-validation-test"
 PLAYBACK_PREPARATION_BIN="$BUILD_DIR/playback-preparation-test"
+PLAYBACK_WORKFLOW_BIN="$BUILD_DIR/playback-workflow-state-machine-test"
 METER_DISPLAY_BIN="$BUILD_DIR/meter-display-model-test"
 PLAYBACK_STATUS_BIN="$BUILD_DIR/playback-status-model-test"
 METADATA_SIDECAR_BIN="$BUILD_DIR/metadata-sidecar-test"
@@ -22,6 +23,7 @@ JUCE_MODULE_DIR="${JUCE_MODULE_DIR:-/Users/jeremyguillory/Documents/vibecode-JUC
 
 mkdir -p "$BUILD_DIR"
 
+python3 "$ROOT/scripts/check_playback_state_graph_contract.py"
 "$ROOT/scripts/generate_test_fixtures.sh"
 
 c++ -std=c++17 -Wall -Wextra -Werror \
@@ -222,6 +224,35 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -DDEBUG=1 \
   -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_core=1 \
+  -I "$ROOT/JuceLibraryCode" \
+  -I "$JUCE_MODULE_DIR" \
+  "$ROOT/tests/ui/PlaybackWorkflowStateMachineTest.cpp" \
+  "$ROOT/Source/ui/PlaybackPreparation.cpp" \
+  "$ROOT/Source/ui/SourceValidation.cpp" \
+  "$ROOT/Source/ui/PlaybackStatusModel.cpp" \
+  "$ROOT/Source/rt/PlaybackEngine.cpp" \
+  "$ROOT/Source/rt/MeterHandoff.cpp" \
+  "$ROOT/JuceLibraryCode/include_juce_core.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
+  "$ROOT/JuceLibraryCode/include_juce_audio_basics.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_audio_formats.mm" \
+  -framework AppKit \
+  -framework Foundation \
+  -framework AudioToolbox \
+  -framework CoreAudio \
+  -framework CoreMIDI \
+  -framework Accelerate \
+  -framework Security \
+  -framework IOKit \
+  -framework Carbon \
+  -o "$PLAYBACK_WORKFLOW_BIN"
+
+xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
+  -DDEBUG=1 \
+  -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
   -DJUCE_MODULE_AVAILABLE_juce_core=1 \
   -I "$ROOT/JuceLibraryCode" \
   -I "$JUCE_MODULE_DIR" \
@@ -322,8 +353,10 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
 "$DEVICE_BIN"
 "$SOURCE_VALIDATION_BIN" "$ROOT"
 "$PLAYBACK_PREPARATION_BIN"
+"$PLAYBACK_WORKFLOW_BIN" "$ROOT"
 "$METER_DISPLAY_BIN"
 "$PLAYBACK_STATUS_BIN"
 "$METADATA_SIDECAR_BIN" "$ROOT"
 "$VALIDATION_REPORT_BIN"
 "$ROOT/scripts/generate_test_fixtures.sh" --verify-only
+python3 "$ROOT/scripts/check_playback_state_graph_contract.py"

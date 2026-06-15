@@ -56,6 +56,14 @@ void PlaybackEngine::release()
     meterHandoff.publishSilence();
 }
 
+void PlaybackEngine::releaseAudioDeviceResources() noexcept
+{
+    preparedBlockSize = 0;
+    preparedSampleRate = 0.0;
+    sourceScratch.setSize (0, 0);
+    meterHandoff.publishSilence();
+}
+
 void PlaybackEngine::setPreparedSource (juce::PositionableAudioSource* source,
                                         int sourceChannels,
                                         int activeOutputChannels,
@@ -100,6 +108,11 @@ void PlaybackEngine::setOutputModeOutsideCallback (PlaybackOutputMode mode) noex
     state.nextReadPosition = nextReadPosition.load (std::memory_order_relaxed);
     state.sourceLengthSamples = sourceLengthSamples.load (std::memory_order_relaxed);
     meterHandoff.publishSilence();
+}
+
+void PlaybackEngine::setActiveOutputChannelsOutsideCallback (int activeOutputChannels) noexcept
+{
+    state.activeOutputChannels = std::max (0, activeOutputChannels);
 }
 
 void PlaybackEngine::setMasterGainOutsideCallback (float linearGain) noexcept
@@ -201,8 +214,8 @@ void PlaybackEngine::renderOneToOne (float* const* outputChannels,
     juce::AudioSourceChannelInfo sourceInfo (&sourceScratch, 0, numSamples);
     preparedSource->getNextAudioBlock (sourceInfo);
 
-    renderPreparedSourceToOutputs (outputChannels, startSample, numSamples);
-    applyMasterGainToRenderedOutputs (outputChannels, startSample, numSamples);
+    renderPreparedSourceToOutputs (outputChannels, numOutputChannels, startSample, numSamples);
+    applyMasterGainToRenderedOutputs (outputChannels, numOutputChannels, startSample, numSamples);
 
     const auto blockEndPosition = sourceLength > 0
                                       ? std::min<juce::int64> (sourceLength, blockStartPosition + numSamples)
@@ -249,8 +262,17 @@ void PlaybackEngine::clearOutputs (float* const* outputChannels,
 
 bool PlaybackEngine::outputCapacityIsSufficient (int numOutputChannels) const noexcept
 {
-    return state.activeOutputChannels >= state.routedChannels
-           && numOutputChannels >= state.routedChannels;
+    if (state.outputMode == PlaybackOutputMode::monoDownmix)
+        return state.activeOutputChannels >= 1 && numOutputChannels >= 1;
+
+    return oneToOneOutputChannelsToRender (numOutputChannels) > 0;
+}
+
+int PlaybackEngine::oneToOneOutputChannelsToRender (int numOutputChannels) const noexcept
+{
+    return std::min ({ state.routedChannels,
+                       std::max (0, state.activeOutputChannels),
+                       std::max (0, numOutputChannels) });
 }
 
 int PlaybackEngine::requiredOutputChannels() const noexcept
@@ -265,6 +287,7 @@ int PlaybackEngine::requiredOutputChannels() const noexcept
 }
 
 void PlaybackEngine::renderPreparedSourceToOutputs (float* const* outputChannels,
+                                                    int numOutputChannels,
                                                     int startSample,
                                                     int numSamples) noexcept
 {
@@ -274,14 +297,17 @@ void PlaybackEngine::renderPreparedSourceToOutputs (float* const* outputChannels
         return;
     }
 
-    renderOneToOneFromScratch (outputChannels, startSample, numSamples);
+    renderOneToOneFromScratch (outputChannels, numOutputChannels, startSample, numSamples);
 }
 
 void PlaybackEngine::renderOneToOneFromScratch (float* const* outputChannels,
+                                                int numOutputChannels,
                                                 int startSample,
                                                 int numSamples) noexcept
 {
-    for (int channel = 0; channel < state.routedChannels; ++channel)
+    const auto channelsToRender = oneToOneOutputChannelsToRender (numOutputChannels);
+
+    for (int channel = 0; channel < channelsToRender; ++channel)
     {
         auto* const destination = outputChannels[channel];
 
@@ -318,10 +344,14 @@ void PlaybackEngine::renderMonoDownmixFromScratch (float* const* outputChannels,
 }
 
 void PlaybackEngine::applyMasterGainToRenderedOutputs (float* const* outputChannels,
+                                                       int numOutputChannels,
                                                        int startSample,
                                                        int numSamples) noexcept
 {
     masterGain.setTargetValue (masterGainTarget.load (std::memory_order_relaxed));
+    const auto channelsToGain = state.outputMode == PlaybackOutputMode::monoDownmix
+                                    ? std::min ({ state.routedChannels, std::max (0, state.activeOutputChannels), std::max (0, numOutputChannels), 1 })
+                                    : oneToOneOutputChannelsToRender (numOutputChannels);
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
@@ -330,7 +360,7 @@ void PlaybackEngine::applyMasterGainToRenderedOutputs (float* const* outputChann
         if (gain == 1.0f)
             continue;
 
-        for (int channel = 0; channel < state.routedChannels; ++channel)
+        for (int channel = 0; channel < channelsToGain; ++channel)
         {
             auto* const output = outputChannels[channel];
 

@@ -141,10 +141,35 @@ int main()
         engine.startOutsideCallback();
         engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 16);
 
-        ok = expect (engine.getState().status == wave_relay::rt::OneToOnePlaybackStatus::blockedInsufficientOutputs,
-                     "insufficient active outputs should block 1:1 playback") && ok;
-        ok = expect (source.getPullCount() == 0, "blocked playback should not pull source audio") && ok;
-        ok = expect (near (outputs[0][0], 0.0f), "blocked playback should output silence") && ok;
+        ok = expect (engine.getState().status == wave_relay::rt::OneToOnePlaybackStatus::playing,
+                     "partial output capacity should still play available 1:1 channels") && ok;
+        ok = expect (source.getPullCount() == 1, "partial 1:1 playback should pull source audio") && ok;
+        ok = expect (near (outputs[0][3], 1003.0f), "partial 1:1 playback should render CH001 to output 1") && ok;
+        ok = expect (near (outputs[30][3], 31003.0f), "partial 1:1 playback should render the last active output channel") && ok;
+        ok = expect (near (outputs[31][3], 0.0f), "partial 1:1 playback should leave unavailable output channels silent") && ok;
+
+        engine.setActiveOutputChannelsOutsideCallback (32);
+        engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 16);
+        ok = expect (engine.getState().status == wave_relay::rt::OneToOnePlaybackStatus::playing,
+                     "outside-callback active output width changes should keep 1:1 playback running") && ok;
+        ok = expect (near (outputs[31][3], 32019.0f), "full-width repair should render CH032 to output 32") && ok;
+    }
+
+    {
+        wave_relay::rt::PlaybackEngine engine;
+        CountingPositionableSource source (32, 128);
+        std::vector<std::vector<float>> outputs (2, std::vector<float> (16, -1.0f));
+        auto pointers = channelPointers (outputs);
+
+        engine.prepare (16, 48000.0);
+        engine.setPreparedSource (&source, 32, 2);
+        engine.startOutsideCallback();
+        engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 16);
+
+        ok = expect (engine.getState().status == wave_relay::rt::OneToOnePlaybackStatus::playing,
+                     "32-channel source should play partially on a stereo output") && ok;
+        ok = expect (near (outputs[0][3], 1003.0f), "stereo partial 1:1 should map CH001 to output 1") && ok;
+        ok = expect (near (outputs[1][3], 2003.0f), "stereo partial 1:1 should map CH002 to output 2") && ok;
     }
 
     {
@@ -174,6 +199,39 @@ int main()
         engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 8);
         ok = expect (near (outputs[0][0], 1003.0f), "playback should resume from seek target") && ok;
         ok = expect (engine.getNextReadPosition() == 11, "progress should advance from seek target") && ok;
+    }
+
+    {
+        wave_relay::rt::PlaybackEngine engine;
+        CountingPositionableSource source (2, 128);
+        std::vector<std::vector<float>> outputs (2, std::vector<float> (8, -1.0f));
+        auto pointers = channelPointers (outputs);
+
+        engine.prepare (8, 48000.0);
+        engine.setPreparedSource (&source, 2, 2);
+        engine.startOutsideCallback();
+        engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 8);
+        ok = expect (engine.getNextReadPosition() == 8,
+                     "device-release setup should advance before release") && ok;
+
+        engine.releaseAudioDeviceResources();
+        ok = expect (engine.hasPreparedSource(),
+                     "device resource release should preserve prepared source") && ok;
+        ok = expect (engine.isPlayRequested(),
+                     "device resource release should preserve play intent") && ok;
+        ok = expect (engine.getNextReadPosition() == 8,
+                     "device resource release should preserve source position") && ok;
+
+        ok = expect (engine.requestSeekOutsideCallback (3),
+                     "seek after device resource release should still be accepted") && ok;
+        engine.prepare (8, 48000.0);
+        engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 8);
+        ok = expect (engine.getState().status == wave_relay::rt::OneToOnePlaybackStatus::playing,
+                     "reprepare after device release should resume playing") && ok;
+        ok = expect (near (outputs[0][0], 1003.0f),
+                     "render after device release and seek should start at seek target") && ok;
+        ok = expect (engine.getNextReadPosition() == 11,
+                     "render after device release and seek should advance from target") && ok;
     }
 
     {
@@ -252,6 +310,22 @@ int main()
         wave_relay::rt::PlaybackEngine engine;
         ok = expect (! engine.requestSeekOutsideCallback (10),
                      "seek should fail when no prepared source is installed") && ok;
+    }
+
+    {
+        wave_relay::rt::PlaybackEngine engine;
+        CountingPositionableSource source (2, 128);
+
+        engine.prepare (8, 48000.0);
+        engine.setPreparedSource (&source, 2, 2);
+        engine.startOutsideCallback();
+        engine.release();
+
+        ok = expect (! engine.hasPreparedSource(), "full engine release should clear prepared source") && ok;
+        ok = expect (! engine.isPlayRequested(), "full engine release should clear play intent") && ok;
+        ok = expect (engine.getSourceLengthSamples() == 0, "full engine release should clear source length") && ok;
+        ok = expect (! engine.requestSeekOutsideCallback (10),
+                     "seek should fail after full engine release") && ok;
     }
 
     {

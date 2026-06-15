@@ -1,0 +1,299 @@
+# Wave Relay playback state graph transition contract.
+# This is intentionally compact and parser-friendly; keep narrative in
+# docs/rt/playback_state_graph.md.
+
+stable_states:
+  - NoSource
+  - ReadyStopped
+  - Playing
+  - Paused
+  - Ended
+  - InvalidSource
+  - Cancelled
+  - BlockedInsufficientOutputs
+  - BlockedSrcUnavailable
+  - BlockedNoOutputDevice
+  - BlockedInvalidPlaylistItem
+  - BlockedDeviceReconfiguration
+
+transient_states:
+  - SelectingSource
+  - ValidatingSource
+  - PreparingSource
+  - CancellingPreparation
+  - StalePreparationIgnored
+  - ReplacingSource
+  - Seeking
+  - SwitchingItem
+  - ChangingOutputMode
+  - ChangingVolume
+
+events:
+  - OPEN_FILE_REQUESTED
+  - OPEN_FOLDER_REQUESTED
+  - OPEN_PACKAGE_REQUESTED
+  - IMPORT_PLAYLIST_REQUESTED
+  - IMPORT_M3U_REQUESTED
+  - OPEN_*
+  - IMPORT_*
+  - SOURCE_SELECTION_CANCELLED
+  - SOURCE_SELECTED
+  - SOURCE_VALID
+  - SOURCE_INVALID
+  - PREPARE_COMPLETE
+  - PREPARE_FAILED
+  - CANCEL_PREPARATION
+  - NEWER_SOURCE_REQUESTED
+  - STALE_PREPARE_COMPLETE
+  - CURRENT_PREPARATION_CONTINUES
+  - CANCEL_CONFIRMED
+  - CLEAR_SOURCE
+  - RETRY
+  - PLAY
+  - PAUSE
+  - STOP
+  - SOURCE_ENDED
+  - SEEK_DRAG_STARTED
+  - SEEK_DRAG_UPDATED
+  - SEEK_COMMITTED
+  - SEEK_BACK
+  - SEEK_FORWARD
+  - SEEK_*
+  - SEEK_COMPLETE
+  - SEEK_FAILED
+  - NEXT_ITEM
+  - PREVIOUS_ITEM
+  - GO_BACK
+  - GO_FORWARD
+  - ITEM_SELECTED
+  - ITEM_READY
+  - ITEM_INVALID
+  - ITEM_PREPARE_FAILED
+  - REPLACE_SOURCE_REQUESTED
+  - SOURCE_REPLACE
+  - OLD_SOURCE_DETACHED
+  - SELECT_ONE_TO_ONE
+  - SELECT_MONO_DOWNMIX
+  - MODE_APPLIED
+  - DEVICE_CHANGED
+  - SET_VOLUME
+  - RESET_VOLUME_UNITY
+  - VOLUME_APPLIED
+  - TOGGLE_METADATA_TRAY
+  - VIEW_SOURCE_VALIDATION_DETAILS
+  - VIEW_WARNINGS
+  - VIEW_REPORT_PROOF_LABELS
+  - VIEW_CHANNEL_MAPPING_SUMMARY
+  - VIEW_METERS
+
+guards:
+  - hasPreparedSource
+  - playbackPolicyAllows
+  - sampleRatePolicyAllows
+  - outputCapacityAllows
+  - callbackQuiescedForSourceMutation
+  - targetItemExists
+  - seekTargetWithinSourceLength
+  - preparedSource
+  - hasOutputDevice
+  - sourceRateEqualsDeviceRate
+  - sourceRateMismatchAndNoApprovedSrcActive
+  - outputModeIsOneToOneDiscrete
+  - outputModeIsMonoDownmix
+  - activeOutputChannelsAtLeastOne
+  - fullWidthOneToOneAvailable
+  - requestIdIsActive
+  - requestIdIsStale
+  - returnStateIsPlaying
+  - returnStateIsPaused
+  - returnStateIsReadyStoppedOrEnded
+  - finiteVolumeLinear
+  - volumeLinearIsUnity
+  - sourcePrepared
+  - srcApproved
+  - srcActive
+  - noOutputDevice
+
+allowed_transitions:
+  - "NoSource|OPEN_FILE_REQUESTED|SelectingSource|chooserOutsideCallback"
+  - "NoSource|OPEN_FOLDER_REQUESTED|SelectingSource|chooserOutsideCallback"
+  - "NoSource|OPEN_PACKAGE_REQUESTED|SelectingSource|chooserOutsideCallback"
+  - "NoSource|IMPORT_PLAYLIST_REQUESTED|SelectingSource|chooserOutsideCallback"
+  - "NoSource|IMPORT_M3U_REQUESTED|SelectingSource|chooserOutsideCallback"
+  - "NoSource|PLAY|NoSource|rejectNoPreparedSource"
+  - "NoSource|SEEK_*|NoSource|rejectNoPreparedSource"
+  - "SelectingSource|SOURCE_SELECTION_CANCELLED|NoSource|clearPendingSelection"
+  - "SelectingSource|SOURCE_SELECTED|ValidatingSource|newRequestId"
+  - "ValidatingSource|SOURCE_VALID|PreparingSource|prepareOutsideCallback"
+  - "ValidatingSource|SOURCE_INVALID|InvalidSource|publishValidationDetails"
+  - "PreparingSource|PREPARE_COMPLETE|ReadyStopped|requestIdIsActiveAndPlaybackPolicyAllows"
+  - "PreparingSource|PREPARE_COMPLETE|BlockedSrcUnavailable|sourceRateMismatchAndNoApprovedSrcActive"
+  - "PreparingSource|PREPARE_COMPLETE|BlockedNoOutputDevice|noOutputDevice"
+  - "PreparingSource|PREPARE_FAILED|InvalidSource|publishError"
+  - "PreparingSource|CANCEL_PREPARATION|CancellingPreparation|markActiveRequestCancelled"
+  - "PreparingSource|NEWER_SOURCE_REQUESTED|CancellingPreparation|markCurrentRequestStale"
+  - "PreparingSource|STALE_PREPARE_COMPLETE|StalePreparationIgnored|discardResult"
+  - "StalePreparationIgnored|CURRENT_PREPARATION_CONTINUES|PreparingSource|keepCurrentRequest"
+  - "CancellingPreparation|CANCEL_CONFIRMED|Cancelled|clearPendingRequest"
+  - "Cancelled|CLEAR_SOURCE|NoSource|clearSelectionContext"
+  - "Cancelled|OPEN_*|SelectingSource|restartSelection"
+  - "Cancelled|IMPORT_*|SelectingSource|restartSelection"
+  - "InvalidSource|RETRY|ValidatingSource|newRequestId"
+  - "InvalidSource|OPEN_*|SelectingSource|replaceInvalidContext"
+  - "InvalidSource|IMPORT_*|SelectingSource|replaceInvalidContext"
+  - "InvalidSource|CLEAR_SOURCE|NoSource|removeValidationError"
+  - "ReadyStopped|PLAY|Playing|hasPreparedSourceAndPlaybackPolicyAllows"
+  - "ReadyStopped|PLAY|BlockedSrcUnavailable|sourceRateMismatchAndNoApprovedSrcActive"
+  - "ReadyStopped|PLAY|BlockedNoOutputDevice|noOutputDevice"
+  - "Playing|PAUSE|Paused|clearPlayIntent"
+  - "Paused|PLAY|Playing|playbackPolicyAllows"
+  - "Playing|STOP|ReadyStopped|quiesceClearIntentResetPosition"
+  - "Paused|STOP|ReadyStopped|quiesceResetPosition"
+  - "Ended|STOP|ReadyStopped|resetPosition"
+  - "ReadyStopped|STOP|ReadyStopped|idempotentReset"
+  - "Playing|SOURCE_ENDED|Ended|clearPlayIntentOnUiPoll"
+  - "Ended|PLAY|Seeking|restartThroughQuiescedSeekToZero"
+  - "ReadyStopped|SEEK_COMMITTED|Seeking|quiescedSeek"
+  - "Paused|SEEK_COMMITTED|Seeking|quiescedSeek"
+  - "Playing|SEEK_COMMITTED|Seeking|quiescedSeek"
+  - "Ended|SEEK_COMMITTED|Seeking|quiescedSeek"
+  - "Seeking|SEEK_COMPLETE|Playing|returnStateIsPlayingAndPlaybackPolicyAllows"
+  - "Seeking|SEEK_COMPLETE|Paused|returnStateIsPaused"
+  - "Seeking|SEEK_COMPLETE|ReadyStopped|returnStateIsReadyStoppedOrEnded"
+  - "Seeking|SEEK_FAILED|InvalidSource|clearIntentPublishError"
+  - "Playing|NEXT_ITEM|SwitchingItem|targetExistsAndQuiesced"
+  - "Paused|NEXT_ITEM|SwitchingItem|targetExistsAndQuiesced"
+  - "ReadyStopped|NEXT_ITEM|SwitchingItem|targetExistsAndQuiesced"
+  - "Ended|NEXT_ITEM|SwitchingItem|targetExists"
+  - "Playing|PREVIOUS_ITEM|SwitchingItem|targetExistsAndQuiesced"
+  - "Paused|PREVIOUS_ITEM|SwitchingItem|targetExistsAndQuiesced"
+  - "ReadyStopped|PREVIOUS_ITEM|SwitchingItem|targetExistsAndQuiesced"
+  - "Ended|PREVIOUS_ITEM|SwitchingItem|targetExists"
+  - "SwitchingItem|ITEM_SELECTED|PreparingSource|prepareSelectedItemOutsideCallback"
+  - "SwitchingItem|ITEM_READY|Playing|returnStateIsPlayingAndPlaybackPolicyAllows"
+  - "SwitchingItem|ITEM_READY|Paused|returnStateIsPaused"
+  - "SwitchingItem|ITEM_READY|ReadyStopped|returnStateIsReadyStoppedOrEnded"
+  - "SwitchingItem|ITEM_INVALID|BlockedInvalidPlaylistItem|publishInvalidItemWarning"
+  - "SwitchingItem|ITEM_PREPARE_FAILED|InvalidSource|noPlayableFallback"
+  - "Playing|REPLACE_SOURCE_REQUESTED|ReplacingSource|quiesceAndClearPlayIntent"
+  - "Paused|REPLACE_SOURCE_REQUESTED|ReplacingSource|quiesce"
+  - "ReadyStopped|REPLACE_SOURCE_REQUESTED|ReplacingSource|captureReplacementIntent"
+  - "ReplacingSource|OLD_SOURCE_DETACHED|SelectingSource|releaseOldSourceOutsideCallback"
+  - "ReplacingSource|CLEAR_SOURCE|NoSource|detachAndClearContext"
+  - "ReadyStopped|SELECT_ONE_TO_ONE|ChangingOutputMode|applyOutsideCallback"
+  - "Playing|SELECT_ONE_TO_ONE|ChangingOutputMode|applyOutsideCallback"
+  - "Paused|SELECT_ONE_TO_ONE|ChangingOutputMode|applyOutsideCallback"
+  - "Ended|SELECT_ONE_TO_ONE|ChangingOutputMode|applyOutsideCallback"
+  - "ReadyStopped|SELECT_MONO_DOWNMIX|ChangingOutputMode|applyOutsideCallback"
+  - "Playing|SELECT_MONO_DOWNMIX|ChangingOutputMode|applyOutsideCallback"
+  - "Paused|SELECT_MONO_DOWNMIX|ChangingOutputMode|applyOutsideCallback"
+  - "Ended|SELECT_MONO_DOWNMIX|ChangingOutputMode|applyOutsideCallback"
+  - "ChangingOutputMode|MODE_APPLIED|Playing|returnStateIsPlayingAndPlaybackPolicyAllows"
+  - "ChangingOutputMode|MODE_APPLIED|Paused|returnStateIsPausedAndPlaybackPolicyAllows"
+  - "ChangingOutputMode|MODE_APPLIED|ReadyStopped|returnStateIsReadyStoppedOrEnded"
+  - "ChangingOutputMode|MODE_APPLIED|BlockedSrcUnavailable|sourceRateMismatchAndNoApprovedSrcActive"
+  - "ChangingOutputMode|MODE_APPLIED|BlockedNoOutputDevice|noOutputDevice"
+  - "BlockedSrcUnavailable|DEVICE_CHANGED|ReadyStopped|sampleRatePolicyRepaired"
+  - "BlockedNoOutputDevice|DEVICE_CHANGED|ReadyStopped|outputDeviceRepaired"
+  - "Playing|DEVICE_CHANGED|Playing|partialOneToOneStillPlayable"
+  - "Playing|DEVICE_CHANGED|BlockedNoOutputDevice|failSafeNoOutputDevice"
+  - "Playing|DEVICE_CHANGED|BlockedSrcUnavailable|failSafeSrcUnavailable"
+  - "ReadyStopped|SET_VOLUME|ChangingVolume|finiteVolumeLinear"
+  - "Playing|SET_VOLUME|ChangingVolume|finiteVolumeLinear"
+  - "Paused|SET_VOLUME|ChangingVolume|finiteVolumeLinear"
+  - "Ended|SET_VOLUME|ChangingVolume|finiteVolumeLinear"
+  - "ChangingVolume|VOLUME_APPLIED|ReadyStopped|returnStateIsReadyStoppedOrEnded"
+  - "ChangingVolume|VOLUME_APPLIED|Playing|returnStateIsPlaying"
+  - "ChangingVolume|VOLUME_APPLIED|Paused|returnStateIsPaused"
+  - "Any|CLEAR_SOURCE|NoSource|quiesceIfSourceInstalled"
+
+rejected_transitions:
+  - "NoSource|PLAY|No prepared source; reject and keep NoSource"
+  - "InvalidSource|PLAY|Validation or preparation failed; reject"
+  - "Any|PLAY|No output device enters BlockedNoOutputDevice"
+  - "Any|PLAY|Sample-rate mismatch without approved SRC enters BlockedSrcUnavailable"
+  - "NoSource|SEEK_*|No prepared source; reject"
+  - "InvalidSource|SEEK_*|No prepared source; reject"
+  - "Any|SEEK_COMMITTED|Missing callback quiescence; reject"
+  - "Any|STOP|Reset while callback is active; reject"
+  - "Playing|SOURCE_REPLACE|Old source still callback-reachable; reject"
+  - "Playing|REPLACE_SOURCE_REQUESTED|Must quiesce and clear play intent before replacing"
+  - "Playing|NEXT_ITEM|Missing callback quiescence before item switch; reject"
+  - "Any|NEXT_ITEM|No next item; reject without wrap"
+  - "Any|PREVIOUS_ITEM|No previous item; reject without wrap"
+  - "Any|GO_BACK|Empty back history; reject"
+  - "Any|GO_FORWARD|Empty forward history; reject"
+  - "SwitchingItem|ITEM_READY|Prior stable state Paused or ReadyStopped cannot return to Playing"
+  - "Seeking|SEEK_COMPLETE|Prior stable state Paused cannot return to Playing"
+  - "ChangingOutputMode|MODE_APPLIED|Output-mode change from Paused cannot start playback"
+  - "Any|SELECT_ONE_TO_ONE|Must not automatically switch to MonoDownmix"
+  - "Any|BIT_PERFECT_TRUE|MonoDownmix selected; reject"
+  - "Any|BIT_PERFECT_TRUE|Non-unity volume; reject"
+  - "Any|BIT_PERFECT_TRUE|SRC active or required; reject"
+  - "Any|BIT_PERFECT_TRUE|Remapped, normalized, downmixed, bass-managed, soloed, muted, or modified path; reject"
+  - "Any|ROUTE_CHANNEL_ABOVE_32|Treating source channels above CH032 as 1:1 routed outputs; reject"
+  - "AudioCallback|PARSE_PLAYLIST|Playlist parsing in callback; reject"
+  - "AudioCallback|PARSE_M3U|M3U parsing in callback; reject"
+  - "AudioCallback|PARSE_METADATA|Metadata, sidecar, image, JSON, XML, YAML, or filename parsing in callback; reject"
+  - "AudioCallback|FILE_IO|File I/O, folder scan, reader construction, source destruction, source reset, seek, SRC setup, device enumeration, warning formatting, UI calls, logging, allocation, locks, waits, thread joins, networking, or reports; reject"
+  - "Any|PHYSICAL_PROOF_CLAIM|App meters, Core Audio visibility, BlackHole visibility, or DVS visibility alone cannot prove physical output"
+  - "Any|SIDECAR_MUTATES_ROUTING|Sidecar metadata must not mutate routing, output mode, transport, channel count, or device configuration"
+
+required_context_fields:
+  - sourceKind
+  - sourcePathOrPackageId
+  - sourceDisplayName
+  - activeRequestId
+  - completedRequestId
+  - sourceValid
+  - sourceValidationStatus
+  - validationErrors
+  - validationWarnings
+  - sourcePrepared
+  - preparedSourceShape
+  - preparedSourceInstalledStopped
+  - sourceChannels
+  - routedChannels
+  - ignoredChannels
+  - monoIncludedChannels
+  - sampleRate
+  - bitsPerSample
+  - durationSeconds
+  - sourceLengthSamples
+  - positionSamples
+  - playlistItems
+  - currentItemIndex
+  - playlistInvalidEntryCount
+  - navigationHistoryBack
+  - navigationHistoryForward
+  - transportState
+  - lastStableTransportState
+  - returnStateAfterTransient
+  - playIntent
+  - seekTargetSamples
+  - seekStepSamples
+  - autoFollowSuspendedByDrag
+  - outputMode
+  - activeOutputChannels
+  - audibleOneToOneChannels
+  - fullWidthOneToOneAvailable
+  - hasOutputDevice
+  - outputDeviceId
+  - outputDeviceName
+  - deviceSampleRate
+  - deviceVisibleKind
+  - srcApproved
+  - srcActive
+  - srcPathLabel
+  - srcRequired
+  - sampleRatePolicyAllows
+  - volumeLinear
+  - volumeDb
+  - volumeIsUnity
+  - warnings
+  - blockedReason
+  - bitPerfectStatus
+  - bitPerfectReasons
+  - proofLane
+  - proofLabels
+  - reportLabels

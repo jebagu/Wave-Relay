@@ -85,7 +85,7 @@ Use one of:
 - `AUD-005`: Meter or telemetry publication
 - `AUD-006`: Audio documentation and guardrails
 - `AUD-007`: JUCE project skeleton and build harness
-- `AUD-008`: Core Audio device status display
+- `AUD-008`: Core Audio device status and selection
 - `AUD-009`: Internal 32-channel channel-walk test signal
 - `AUD-010`: Deterministic generated fixtures
 - `AUD-011`: 1:1 prepared-source playback router
@@ -101,6 +101,7 @@ Use one of:
 - `AUD-021`: Risk and mitigation audit evidence
 - `AUD-022`: Codex execution rules audit evidence
 - `AUD-023`: User playback feature batch work package
+- `AUD-024`: Playback state graph UI/background contract
 
 ## AUD-001: Audio Callback Boundary
 
@@ -190,6 +191,7 @@ Preparation required outside callback:
 - JUCE device-manager initialization and callback registration happen outside the callback.
 - Device status enumeration, device-list scanning, channel-count display, and DVS/BlackHole name hints happen outside the callback.
 - Playback source configuration, source lifetime, active output counts, stop-reset, seek, and future routing/metering state must be prepared outside the callback; Play/Pause use atomic intent only.
+- JUCE callback-device release uses `PlaybackEngine::releaseAudioDeviceResources`, which releases device/scratch/meter resources without clearing the prepared decoded-memory source handoff.
 
 Tests and guardrails:
 
@@ -201,7 +203,7 @@ Tests and guardrails:
 Manual verification:
 
 - Launch the app and verify silence when no prepared source is configured.
-- Confirm no UI file playback, meters, or device-selection UI is present.
+- Confirm output-device selection and status display remain UI-side only and are not called from the audio callback.
 
 Real-time risk:
 
@@ -215,7 +217,7 @@ Notes:
 
 - This callback boundary outputs silence when no prepared source is configured.
 - `WaveRelayAudioComponent` also owns display-only device status collection on the UI side; that code is not called from `prepareToPlay`, `getNextAudioBlock`, or `releaseResources`.
-- User-file product audio remains blocked until later milestones add focused source-handoff, UI, and file-backed playback audit gates.
+- `releaseResources` is non-destructive for prepared runtime source lifetime; explicit source clear/replacement remains the destructive path.
 
 ## AUD-002: Real-Time Kernel Or Processor Core
 
@@ -699,6 +701,8 @@ Files:
 - `docs/rt/codex_workflow.md`
 - `docs/rt/audio_surface_registry.md`
 - `docs/rt/thread_map.md`
+- `docs/rt/playback_state_graph.md`
+- `docs/rt/playback_state_graph_contract.yaml`
 - `docs/rt/playback_state_machine_graph.md`
 - `docs/rt/first_setup_verification.md`
 - `docs/fixtures/generated-fixture-manifest.json`
@@ -709,7 +713,9 @@ Files:
 - `docs/rt/adr/README.md`
 - `docs/rt/adr/template.md`
 - `docs/rt/adr/0005-deterministic-fixtures-outside-runtime.md`
+- `docs/rt/adr/0019-playback-state-graph-contract.md`
 - `scripts/check_rt_audio.sh`
+- `scripts/check_playback_state_graph_contract.py`
 - `scripts/build_debug_macos.sh`
 - `scripts/generate_test_fixtures.sh`
 - `scripts/generate_test_fixtures.py`
@@ -769,6 +775,7 @@ Preparation required outside callback:
 Tests and guardrails:
 
 - `scripts/check_rt_audio.sh`
+- `scripts/check_playback_state_graph_contract.py`
 - `scripts/build_debug_macos.sh`
 - `scripts/generate_test_fixtures.sh`
 - objective per-gate test evidence plan in `docs/testing/wave-relay-objective-audio-test-gate-plan.md`
@@ -916,14 +923,14 @@ Notes:
 - This skeleton now includes a silence-only callback boundary.
 - This skeleton also includes a bounded internal channel-walk test-signal foundation.
 - The fixture generator now creates deterministic ignored WAV/sidecar fixtures plus tracked manifest docs.
-- Product playback, routing, metering, device selection/reconfiguration UI, and telemetry remain unimplemented.
+- Product routing, telemetry, and proof/capture automation remain unimplemented.
 
-## AUD-008: Core Audio Device Status Display
+## AUD-008: Core Audio Device Status And Selection
 
 Purpose:
 
-- Tracks display-only Core Audio output device facts and high-channel readiness hints.
-- This is a status surface only; it does not select, reconfigure, route, or drive audio devices.
+- Tracks UI-side Core Audio output device facts, output device selection, and high-channel readiness hints.
+- Device selection uses JUCE `AudioDeviceManager` on the UI side and does not add callback-reachable device enumeration or reconfiguration.
 
 Status:
 
@@ -936,6 +943,7 @@ Files:
 - `Source/ui/DeviceStatusModel.h`
 - `Source/ui/DeviceStatusModel.cpp`
 - `tests/ui/DeviceStatusModelTest.cpp`
+- `tests/ui/PlaybackWorkflowStateMachineTest.cpp`
 - `WaveRelay.jucer`
 - `Builds/MacOSX/Wave Relay.xcodeproj/project.pbxproj`
 - `docs/rt/adr/0003-juce-device-status-first.md`
@@ -950,7 +958,8 @@ Callback entry points:
 
 Thread ownership:
 
-- UI thread: `WaveRelayAudioComponent` collects current JUCE device facts, scans available output device names at startup and when `AudioDeviceManager` broadcasts changes, and updates the status label.
+- UI thread: `WaveRelayAudioComponent` collects current JUCE device facts, scans available output device names at startup and when `AudioDeviceManager` broadcasts changes, updates the output-device selector, and applies selected output-device changes with `AudioDeviceManager::setAudioDeviceSetup`.
+- UI thread: output-device changes stop playback intent, quiesce the callback when a runtime source is connected, update active-output facts, re-evaluate graph policy, and resume only when playback was active before the switch and the new device policy is unblocked.
 - Audio thread: no ownership and no calls into the device status model.
 - Background thread: none implemented.
 
@@ -964,6 +973,7 @@ JUCE classes or patterns:
 - `juce::AudioIODevice`
 - `juce::AudioIODeviceType`
 - `juce::ChangeListener`
+- `juce::ComboBox`
 - Display-only model/test split in `Source/ui`.
 
 External libraries:
@@ -976,7 +986,7 @@ Local library index entries searched:
 - `Decision: study`
 - `Decision: manual-review`
 - `Decision: avoid`
-- Search terms: `CoreAudio`, `CoreAudio Device Enumeration`, `Dante Virtual Soundcard`, `DVS`, `CoreAudio multichannel format negotiation`, `BlackHole`, `JUCE`, `AudioDeviceManager`, `AudioIODevice`, `AudioIODeviceType`, `scanForDevices`, `getDeviceNames`, `getOutputChannelNames`, `getActiveOutputChannels`
+- Search terms: `CoreAudio`, `CoreAudio Device Enumeration`, `Dante Virtual Soundcard`, `DVS`, `CoreAudio multichannel format negotiation`, `BlackHole`, `JUCE`, `AudioDeviceManager`, `AudioIODevice`, `AudioIODeviceType`, `scanForDevices`, `getDeviceNames`, `getOutputChannelNames`, `getActiveOutputChannels`, `getAudioDeviceSetup`, `setAudioDeviceSetup`, `ComboBox`
 
 Dependency/license status:
 
@@ -994,6 +1004,8 @@ Forbidden callback operations:
 - Core Audio/JUCE device enumeration.
 - `scanForDevices`.
 - Device reconfiguration.
+- Output-device selector updates.
+- `AudioDeviceManager::setAudioDeviceSetup`.
 - Device-name scanning.
 - UI label updates.
 - Logging, allocation, file I/O, parsing, networking, locks, and blocking waits.
@@ -1001,6 +1013,8 @@ Forbidden callback operations:
 Preparation required outside callback:
 
 - Device enumeration and device-list scanning must stay on the UI/background side.
+- Output-device selection and device reconfiguration must stay on the UI side.
+- Playback intent must be paused/stopped and graph policy re-evaluated after any output-device switch.
 - High-channel output status is only a visible-device capability hint until a later direct routing/device-validation milestone proves 30/31/32-channel production output.
 
 Tests and guardrails:
@@ -1010,10 +1024,13 @@ Tests and guardrails:
 - `scripts/build_debug_macos.sh`
 - `scripts/build_release_macos.sh`
 - `git diff --check`
+- `tests/ui/PlaybackWorkflowStateMachineTest.cpp`
 
 Manual verification:
 
 - Launch the app and confirm the device status label reports built-in output.
+- Confirm the output-device dropdown lists available Core Audio output devices.
+- Confirm selecting another output device updates device status and resumes only when graph policy allows.
 - If installed, confirm BlackHole and DVS are shown only as hints.
 - Do not treat a name hint as physical Sonic Sphere proof.
 
@@ -1028,6 +1045,7 @@ Last audited:
 Notes:
 
 - `DeviceStatusModel` deliberately says `visible` and `hints` rather than proof.
+- Device selection is user-facing device-manager setup only; it does not claim Dante routing, virtual-device capture, or physical Sonic Sphere proof.
 - Direct Core Audio stream-configuration validation is deferred until JUCE's visible channel counts are proven insufficient for real 30/31/32-channel production routing.
 
 ## AUD-009: Internal 32-Channel Channel-Walk Test Signal
@@ -1264,6 +1282,7 @@ Files:
 - `Source/rt/PlaybackEngine.h`
 - `Source/rt/PlaybackEngine.cpp`
 - `tests/rt/PlaybackEngineOneToOneTest.cpp`
+- `tests/ui/PlaybackWorkflowStateMachineTest.cpp`
 - `WaveRelay.jucer`
 - `Builds/MacOSX/Wave Relay.xcodeproj/project.pbxproj`
 - `docs/rt/adr/0008-bounded-one-to-one-playback-router.md`
@@ -1288,7 +1307,7 @@ Callback entry points:
 Thread ownership:
 
 - UI/background thread: owns source validation, source preparation, decoded memory-source lifetime, active output count updates, explicit output-mode selection, stopped source install, quiesced source handoff, play/pause/stop commands, seek/progress UI display, and quiesced seek/reset.
-- Audio thread: owns bounded clearing, capacity checks, atomic play-intent/status/progress reads/writes, source pull from the already-prepared source, and first-32-channel 1:1 output copies.
+- Audio thread: owns bounded clearing, at-least-one-output capacity checks, atomic play-intent/status/progress reads/writes, source pull from the already-prepared source, and partial first-32-channel 1:1 output copies for matching active outputs.
 - Background thread: decodes source PCM into memory before UI-thread install.
 
 Reuse decision:
@@ -1361,6 +1380,7 @@ Preparation required outside callback:
 - Apply stop-reset and seek while the callback is detached.
 - Poll progress atomics from the UI timer; drag-to-seek must pause auto-follow until the quiesced seek is committed.
 - Quiesce the callback before source replacement, source destruction, reset, or seek position changes.
+- Callback detach/release/reprepare during seek or output-device changes must preserve prepared source pointer, position, output mode, active-output facts, and play intent unless the graph enters a true blocked state.
 - Keep direct file-backed source classes out of `PlaybackEngine`.
 
 Tests and guardrails:
@@ -1368,6 +1388,7 @@ Tests and guardrails:
 - `tests/rt/PlaybackEngineOneToOneTest.cpp`
 - `tests/rt/PlaybackEngineHeadlessAcceptanceTest.cpp`
 - `tests/rt/PlaybackEngineHardeningTest.cpp`
+- `tests/ui/PlaybackWorkflowStateMachineTest.cpp`
 - `scripts/run_tests.sh`
 - `scripts/check_rt_audio.sh`
 - `scripts/build_debug_macos.sh`
@@ -1395,6 +1416,7 @@ Notes:
 - Playback progress is visible through fixed atomics; source end publishes `ended` status and clears play intent.
 - U3/U4 accept decoded `MemoryAudioSource` only for user-file callback playback, with source replacement/seek/reset/destruction gated by a quiesced callback.
 - `AudioFormatReaderSource`, `BufferingAudioSource`, and `AudioTransportSource` are rejected for direct user-file callback playback because the audited implementations include file reads and/or callback locks.
+- `PlaybackWorkflowStateMachineTest` now fixture-proves the decoded-memory open/play/pause/play/stop/play/seek workflow for single WAV, interleaved 32-channel WAV, and multi-mono 32-channel folder sources, including partial 1:1 playback on available outputs, explicit mono monitor mode, paused seek, playing seek, ended restart, and replacement-stopped behavior.
 
 ## AUD-012: Mono Monitor Playback Mode
 
@@ -1423,6 +1445,7 @@ Files:
 - `docs/testing/gate10-gate11-output-mode-ui-artifacts.md`
 - `docs/testing/playback-ux-fix-artifacts.md`
 - `scripts/run_tests.sh`
+- `tests/ui/PlaybackWorkflowStateMachineTest.cpp`
 
 Callback reachable:
 
@@ -1508,7 +1531,7 @@ Preparation required outside callback:
 - For user-file playback, decode into memory and construct `juce::MemoryAudioSource` outside the callback.
 - Prepare the source and playback engine for the expected block size/sample rate.
 - Configure source channel count, active output count, and output mode.
-- Format mono monitor and blocked-output truth status outside the callback.
+- Format mono monitor, partial 1:1, and blocked-output truth status outside the callback.
 - Install the source stopped; apply play/pause outside the callback through atomic intent.
 - Apply stop-reset and seek outside the callback with quiesced pointer/position mutation.
 - Poll progress atomics from the UI timer; drag-to-seek must pause auto-follow until the quiesced seek is committed.
@@ -1919,7 +1942,7 @@ Manual verification:
 - Confirm `Open WAV file` updates source summary/status and leaves playback disabled.
 - Confirm `Open CH### folder` updates source summary/status as pending/deferred and does not scan or play the folder.
 - Confirm the 32-channel program meter and mono downmix meter are visible without opening another view.
-- Confirm warnings remain visible for insufficient outputs, no prepared source, missing sidecar/source state, and missing hardware proof.
+- Confirm warnings remain visible for partial 1:1/full-width proof gaps, no prepared source, missing sidecar/source state, and missing hardware proof.
 - Do not treat local meter or device visibility as Dante/Sonic Sphere physical output proof.
 
 Real-time risk:
@@ -1933,7 +1956,7 @@ Last audited:
 Notes:
 
 - This surface is display and source-selection composition only.
-- It does not add user-file playback, transport, output-mode switching, device selection/reconfiguration, per-channel faders, or source handoff.
+- It does not add per-channel faders, proof/capture automation, or metadata-driven routing.
 - Meter polling remains UI-side and reads the existing latest-value snapshot.
 - Source-open actions update UI/report state only; no file-backed source is configured into `PlaybackEngine`.
 
@@ -2419,7 +2442,7 @@ Last audited:
 Notes:
 
 - `PlaybackEngineHardeningTest` reports average render time and resident-memory observations for existing in-memory prepared-source paths.
-- The current app still lacks user-file playback, transport UI, output-mode switching, and device-selection UI, so the hardening report does not assign `Local-ready`.
+- The hardening report still does not assign `Local-ready`; device selection is now UI-visible, but local monitor evidence, expanded proof evidence, and release-label requirements remain separate.
 - Long-duration local app soak remains manual/unavailable until runtime playback exists.
 
 ## AUD-020: Basic Release Gate Audit Evidence
@@ -2457,7 +2480,7 @@ Thread ownership:
 
 Reuse decision:
 
-- `Existing release-candidate hardening, production preflight, local qualification, validation diagnostics, source-validation tests, PlaybackEngine tests, meter tests, status-model tests, registry entries, and thread-map ownership notes; no playback behavior, UI file loader, device-selection UI, capture engine, release-label assignment, custom SRC, custom transport, custom device backend, or dependency`
+- `Existing release-candidate hardening, production preflight, local qualification, validation diagnostics, source-validation tests, PlaybackEngine tests, meter tests, status-model tests, registry entries, and thread-map ownership notes; no capture engine, release-label assignment, custom SRC, custom transport, custom device backend, or dependency`
 
 JUCE classes or patterns:
 
@@ -2535,7 +2558,7 @@ Last audited:
 
 Notes:
 
-- This audit still blocks a basic user playback release until the current runtime playback flow has updated local monitor evidence, device-selection UI, expanded metadata tray evidence, virtual-device capture, Dante route proof, and Sonic Sphere physical proof.
+- This audit still blocks a basic user playback release until the current runtime playback flow has updated local monitor evidence, expanded metadata tray evidence, virtual-device capture, Dante route proof, and Sonic Sphere physical proof.
 - This is an evidence-boundary result, not a callback-safety failure.
 
 ## AUD-021: Risk And Mitigation Audit Evidence
@@ -2777,12 +2800,12 @@ Notes:
 
 Purpose:
 
-- Tracks the planning package for the next basic-release feature batch: UI file/folder open, runtime user-file playback, transport controls, output-mode UI, device-selection UI, expanded metadata tray, album-art display, and local/virtual proof evidence.
-- Records that this slice is documentation-only and does not implement playback behavior.
+- Tracks the planning package for the basic-release feature batch: UI file/folder open, runtime user-file playback, transport controls, output-mode UI, device-selection UI, expanded metadata tray, album-art display, and local/virtual proof evidence.
+- Device-selection UI is now implemented by `AUD-008`; remaining package work still needs separate milestone evidence where not yet implemented.
 
 Status:
 
-- `planned`
+- `active`
 
 Files:
 
@@ -2861,7 +2884,7 @@ Tests and guardrails:
 
 Manual verification:
 
-- Confirm the new package does not claim runtime playback, device selection, output-mode UI, local/virtual proof, Dante proof, or Sonic Sphere physical proof.
+- Confirm the package does not claim local/virtual proof, Dante proof, or Sonic Sphere physical proof.
 - Confirm the suggested next task is Milestone U1 only.
 - Confirm U1 does not add broad folder scanning before U2 background/cancel ownership.
 - Confirm U4 cannot start until U3 accepts the exact source handoff for callback use.
@@ -2880,3 +2903,119 @@ Notes:
 - User playback, device selection, output-mode UI, expanded metadata tray, local monitor proof, virtual-device capture, Dante route proof, and Sonic Sphere physical proof still require future implementation milestones.
 - The package hard-gates broad user-facing folder validation behind background/cancel ownership.
 - The package hard-gates runtime user-file playback behind exact source-handoff evidence for zero callback file I/O, locks/waits, allocation/free, and lifetime races.
+
+## AUD-024: Playback State Graph UI/Background Contract
+
+Purpose:
+
+- Tracks the canonical playback state graph as the current UI/background contract for playback state, source lifecycle, transport intent, output-mode policy, playlist/navigation intent, seek behavior, status labels, warning labels, and proof labels.
+- Records that the graph governs UI/background state and display policy only; it is not callback behavior.
+
+Status:
+
+- `active`
+
+Files:
+
+- `Source/ui/PlaybackStatusModel.h`
+- `Source/ui/PlaybackStatusModel.cpp`
+- `Source/WaveRelayAudioComponent.h`
+- `Source/WaveRelayAudioComponent.cpp`
+- `Source/rt/PlaybackEngine.h`
+- `Source/rt/PlaybackEngine.cpp`
+- `docs/rt/playback_state_graph.md`
+- `docs/rt/playback_state_machine_graph.md`
+- `docs/rt/playback_state_graph_contract.yaml`
+- `docs/rt/adr/0019-playback-state-graph-contract.md`
+- `docs/rt/codex_workflow.md`
+- `AGENTS.md`
+- `scripts/check_playback_state_graph_contract.py`
+- `scripts/check_rt_audio.sh`
+- `scripts/run_tests.sh`
+
+Callback reachable:
+
+- no
+
+Callback entry points:
+
+- none
+
+Thread ownership:
+
+- UI thread: `PlaybackStatusModel` exposes graph-state policy helpers using the existing contract vocabulary, and `WaveRelayAudioComponent` uses those helpers before Play, source preparation completion, output-mode changes, device changes, seek, stop, and display updates.
+- Background thread: future source validation, decode/preparation, playlist/m3u parsing, stale-request handling, warning formatting, and proof-label assembly must conform to the contract.
+- Audio thread: no graph ownership. The callback remains governed by `PlaybackEngine`, atomics, and the realtime contract.
+
+Reuse decision:
+
+- `existing-project-pattern`
+
+JUCE classes or patterns:
+
+- Existing `PlaybackPreparation`, `PlaybackStatusModel`, `PlaybackEngine` outside-callback setters, request-id preparation, quiesced seek/reset, and JUCE callback lifecycle patterns remain the preferred implementation boundaries.
+- `PlaybackEngine::setActiveOutputChannelsOutsideCallback` updates current output-capacity facts from the UI side while the callback is quiesced.
+- JUCE `AudioTransportSource`, `AudioFormatReaderSource`, `BufferingAudioSource`, and `TimeSliceThread` remain references only unless a later callback reachability audit and ADR accepts them.
+
+External libraries:
+
+- none
+
+Local library index entries searched:
+
+- `Decision: use`
+- `Decision: study`
+- `Decision: manual-review`
+- `Decision: avoid`
+- Search terms: `JUCE`, `AudioTransportSource`, `AudioFormatReaderSource`, `AudioFormatManager`, `BufferingAudioSource`, `TimeSliceThread`, `PositionableAudioSource`, `MemoryAudioSource`, `SmoothedValue`, `AudioBuffer`, `FloatVectorOperations`, `SPSC`, `seqlock`, `lock-free`, `latest value`, `VU`, `PPM`, `LUFS`, `R128`, `BS.1770`, `true peak`, `dBTP`, `SRC`, `resampler`, `FFT`, `spatial`, `VBAP`, `DBAP`, `MBAP`, `SOFA`, `HRTF`, `CoreAudio`
+
+Dependency/license status:
+
+- No runtime dependency added.
+- Existing JUCE dependency/license status is unchanged.
+
+Allowed callback operations:
+
+- None from this graph contract. The callback may only continue using already-existing `PlaybackEngine` render/status atomics and bounded source pulls.
+
+Forbidden callback operations:
+
+- Parser work for playlist, m3u, JSON, XML, YAML, sidecars, metadata, images, or filenames.
+- File I/O, folder scans, reader construction, source construction/destruction, source reset, source seek, SRC setup, device enumeration, warning formatting, UI calls, logging, allocation, locks, waits, thread joins, networking, and report generation.
+
+Preparation required outside callback:
+
+- Source selection, validation, playlist/m3u parsing, metadata and sidecar work, decode/preparation, request cancellation, stale completion handling, source replacement, seek/reset, output-mode selection, warning/status/proof label formatting, and graph compliance checks.
+
+Tests and guardrails:
+
+- `scripts/check_playback_state_graph_contract.py`
+- `scripts/run_tests.sh`
+- `scripts/check_rt_audio.sh`
+- `scripts/build_debug_macos.sh`
+- `scripts/build_release_macos.sh`
+- `tests/ui/PlaybackStatusModelTest.cpp`
+- `tests/rt/PlaybackEngineOneToOneTest.cpp`
+- `tests/ui/PlaybackWorkflowStateMachineTest.cpp`
+
+Manual verification:
+
+- Confirm future playback state work includes a Playback State Graph Compliance Note.
+- Confirm future graph deviations update Markdown, YAML, tests, registry, and a superseding ADR when significant.
+- Confirm no future implementation treats the graph as permission to add callback parser, decoder, transport, SRC, source lifetime, or warning-formatting behavior.
+
+Real-time risk:
+
+- `low`
+
+Last audited:
+
+- 2026-06-15
+
+Notes:
+
+- This entry records adoption of the existing graph by current UI/background transport policy; it does not add a new transport, decoder, SRC path, or callback parser.
+- ADR 0019 accepts this graph as the playback/source/output UI state contract.
+- `docs/rt/playback_state_graph.md` is the canonical human-readable graph. `docs/rt/playback_state_machine_graph.md` is retained as a compatibility reference.
+- The YAML contract is intentionally compact so guardrails can detect drift without requiring a new YAML dependency.
+- `PlaybackWorkflowStateMachineTest` exercises the graph policy through the existing decoded-memory runtime handoff and prints transition traces for play/pause/resume/stop/replay/seek, multichannel partial 1:1, explicit mono monitor mode, replacement, device changes, and SRC-unavailable states. The trace is test-process output only, not callback logging.

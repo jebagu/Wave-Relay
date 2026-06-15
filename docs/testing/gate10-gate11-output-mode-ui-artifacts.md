@@ -10,8 +10,8 @@ Milestone U6 adds an explicit output-mode UI switch for the existing prepared-so
 
 - `1:1 discrete` remains the default product posture.
 - `Mono downmix` is selectable from the Playback Truth panel and is labeled as monitor-only by the playback status model.
-- A 32-channel source on a 2-channel active output is no longer reported as bit-perfect; it is reported as `1:1 output blocked - not bit-perfect`.
-- Blocked 1:1 status directs the user to select Mono downmix for local audible monitoring.
+- A 32-channel source on a 2-channel active output is no longer reported as bit-perfect; it is reported as `1:1 partial output - not bit-perfect`.
+- Partial 1:1 status explains that CH001-CH002 are audible on stereo output and remaining routed source channels have no active output on that device.
 - Mono downmix status says the rule directly: finite source channels are summed to output 1 only, with no stereo output, no normalization, and no speaker proof.
 - Program and mono meters remain formatted together by `MeterDisplayModel` regardless of output mode.
 
@@ -31,7 +31,7 @@ Output-mode selection calls `PlaybackEngine::setOutputModeOutsideCallback` from 
 Open a multichannel source on a stereo device:
 
 1. Leave `1:1 discrete` selected and press Play.
-2. Confirm the status explains insufficient active outputs instead of claiming bit-perfect playback.
+2. Confirm playback starts and the status explains partial 1:1 output instead of claiming bit-perfect playback.
 3. Select `Mono downmix`.
 4. Press Play and confirm local audible monitor output is expected from output channel 1 only.
 

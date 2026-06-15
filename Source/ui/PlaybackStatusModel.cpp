@@ -45,6 +45,13 @@ std::string formatClock (juce::int64 samples, double sampleRate)
     return output.str();
 }
 
+std::string formatChannelLabel (int channelNumber)
+{
+    std::ostringstream output;
+    output << "CH" << std::setfill ('0') << std::setw (3) << std::max (1, channelNumber);
+    return output.str();
+}
+
 int requiredOutputChannels (const PlaybackStatusInput& input) noexcept
 {
     if (input.outputMode == wave_relay::rt::PlaybackOutputMode::monoDownmix)
@@ -55,30 +62,110 @@ int requiredOutputChannels (const PlaybackStatusInput& input) noexcept
 
     return std::clamp (input.sourceChannels, 0, wave_relay::rt::PlaybackEngine::maxProgramChannels);
 }
+
+int audibleOneToOneChannels (const PlaybackStatusInput& input) noexcept
+{
+    if (! input.sourcePrepared || input.outputMode != wave_relay::rt::PlaybackOutputMode::oneToOne)
+        return 0;
+
+    return std::min ({ requiredOutputChannels (input),
+                       std::max (0, input.activeOutputChannels),
+                       wave_relay::rt::PlaybackEngine::maxProgramChannels });
+}
+
+bool srcRequired (const PlaybackStatusInput& input) noexcept
+{
+    return input.sourcePrepared
+           && input.sourceSampleRate > 0.0
+           && input.deviceSampleRate > 0.0
+           && ! sampleRatesMatch (input.sourceSampleRate, input.deviceSampleRate);
+}
+
+bool approvedSrcActive (const PlaybackStatusInput& input) noexcept
+{
+    return input.srcActive || (srcRequired (input) && input.srcAvailable);
+}
 } // namespace
+
+PlaybackGraphState evaluatePlaybackGraphPolicy (const PlaybackStatusInput& input)
+{
+    if (! input.sourcePrepared)
+        return PlaybackGraphState::NoSource;
+
+    if (! input.hasOutputDevice)
+        return PlaybackGraphState::BlockedNoOutputDevice;
+
+    const auto requiredOutputs = requiredOutputChannels (input);
+    const auto outputCapacityAllowsPlayback =
+        input.outputMode == wave_relay::rt::PlaybackOutputMode::oneToOne
+            ? audibleOneToOneChannels (input) > 0
+            : requiredOutputs > 0 && input.activeOutputChannels >= requiredOutputs;
+
+    if (! outputCapacityAllowsPlayback)
+        return PlaybackGraphState::BlockedInsufficientOutputs;
+
+    if (srcRequired (input) && ! approvedSrcActive (input))
+        return PlaybackGraphState::BlockedSrcUnavailable;
+
+    return PlaybackGraphState::ReadyStopped;
+}
+
+bool playbackGraphStateIsBlocked (PlaybackGraphState state) noexcept
+{
+    return state == PlaybackGraphState::BlockedInsufficientOutputs
+           || state == PlaybackGraphState::BlockedSrcUnavailable
+           || state == PlaybackGraphState::BlockedNoOutputDevice;
+}
+
+std::string playbackGraphStateName (PlaybackGraphState state)
+{
+    switch (state)
+    {
+        case PlaybackGraphState::NoSource: return "NoSource";
+        case PlaybackGraphState::PreparingSource: return "PreparingSource";
+        case PlaybackGraphState::ReplacingSource: return "ReplacingSource";
+        case PlaybackGraphState::ReadyStopped: return "ReadyStopped";
+        case PlaybackGraphState::Playing: return "Playing";
+        case PlaybackGraphState::Paused: return "Paused";
+        case PlaybackGraphState::Ended: return "Ended";
+        case PlaybackGraphState::InvalidSource: return "InvalidSource";
+        case PlaybackGraphState::BlockedInsufficientOutputs: return "BlockedInsufficientOutputs";
+        case PlaybackGraphState::BlockedSrcUnavailable: return "BlockedSrcUnavailable";
+        case PlaybackGraphState::BlockedNoOutputDevice: return "BlockedNoOutputDevice";
+    }
+
+    return "Unknown";
+}
 
 PlaybackStatusSummary summarizePlaybackStatus (const PlaybackStatusInput& input)
 {
     PlaybackStatusSummary summary;
     summary.nativeRate = sampleRatesMatch (input.sourceSampleRate, input.deviceSampleRate);
-    summary.srcRequired = input.sourcePrepared
-                          && input.sourceSampleRate > 0.0
-                          && input.deviceSampleRate > 0.0
-                          && ! summary.nativeRate;
-    summary.srcActive = input.srcActive || (summary.srcRequired && input.srcAvailable);
+    summary.srcRequired = srcRequired (input);
+    summary.srcActive = approvedSrcActive (input);
+    summary.hasOutputDevice = input.hasOutputDevice;
 
     const auto oneToOne = input.outputMode == wave_relay::rt::PlaybackOutputMode::oneToOne;
     const auto unityGain = isUnityGain (input.masterGain);
     const auto requiredOutputs = requiredOutputChannels (input);
+    summary.audibleOneToOneChannels = audibleOneToOneChannels (input);
+    summary.fullWidthOneToOneAvailable = oneToOne
+                                         && input.sourcePrepared
+                                         && requiredOutputs > 0
+                                         && input.activeOutputChannels >= requiredOutputs;
     summary.outputCapacitySufficient = ! input.sourcePrepared
-                                       || requiredOutputs <= 0
-                                       || input.activeOutputChannels >= requiredOutputs;
+                                       || (summary.hasOutputDevice
+                                           && (oneToOne
+                                                   ? summary.audibleOneToOneChannels > 0
+                                                   : (requiredOutputs <= 0
+                                                      || input.activeOutputChannels >= requiredOutputs)));
 
     summary.bitPerfect = input.sourcePrepared
                          && oneToOne
                          && unityGain
                          && summary.nativeRate
-                         && summary.outputCapacitySufficient
+                         && summary.hasOutputDevice
+                         && summary.fullWidthOneToOneAvailable
                          && ! summary.srcActive;
     summary.notBitPerfect = ! summary.bitPerfect;
 
@@ -87,6 +174,14 @@ PlaybackStatusSummary summarizePlaybackStatus (const PlaybackStatusInput& input)
         summary.headline = "No prepared source";
         summary.detail = "Bit-perfect status is unavailable until a source is prepared.";
         summary.warnings.push_back ("No source is prepared; playback and bit-perfect proof are unavailable.");
+        return summary;
+    }
+
+    if (! summary.hasOutputDevice)
+    {
+        summary.headline = "No output device - playback blocked";
+        summary.detail = "No current Core Audio output device is available.";
+        summary.warnings.push_back ("Playback is blocked because no output device is available.");
         return summary;
     }
 
@@ -99,13 +194,28 @@ PlaybackStatusSummary summarizePlaybackStatus (const PlaybackStatusInput& input)
 
     if (! summary.outputCapacitySufficient)
     {
-        summary.headline = "1:1 output blocked - not bit-perfect";
+        summary.headline = oneToOne
+                               ? "1:1 output unavailable - not bit-perfect"
+                               : "Monitor output blocked - not bit-perfect";
         summary.detail = "Current output has "
                          + std::to_string (input.activeOutputChannels)
                          + " active channel(s); this mode needs "
-                         + std::to_string (requiredOutputs)
-                         + ". Select Mono downmix for local audible monitoring.";
-        summary.warnings.push_back ("1:1 playback is blocked by insufficient active output channels.");
+                         + std::to_string (oneToOne ? 1 : requiredOutputs)
+                         + " active channel(s).";
+        summary.warnings.push_back ("Playback is blocked because no active output channel can carry the selected mode.");
+        return summary;
+    }
+
+    if (oneToOne && ! summary.fullWidthOneToOneAvailable)
+    {
+        const auto inaudibleChannels = std::max (0, requiredOutputs - summary.audibleOneToOneChannels);
+        summary.headline = "1:1 partial output - not bit-perfect";
+        summary.detail = "Playing CH001-"
+                         + formatChannelLabel (summary.audibleOneToOneChannels)
+                         + " one-to-one; "
+                         + std::to_string (inaudibleChannels)
+                         + " routed source channel(s) have no active output on this device.";
+        summary.warnings.push_back ("1:1 playback is partial because this output device exposes fewer active channels than the source.");
         return summary;
     }
 

@@ -50,6 +50,7 @@ open -n -W -F \
 - Test harness: `scripts/run_tests.sh`.
 - Fixture generator placeholder: `scripts/generate_test_fixtures.sh`.
 - Realtime guardrail: `scripts/check_rt_audio.sh`.
+- Playback graph contract guardrail: `scripts/check_playback_state_graph_contract.py`.
 - Generated build products under `Builds/MacOSX/build/` are ignored.
 
 ## App Launch Discipline
@@ -65,6 +66,17 @@ open -n -W -F \
 - Real-time code must not allocate memory, lock mutexes, perform file I/O, log, call UI code, use networking, parse JSON/XML, touch the filesystem, wait on condition variables, or call the MessageManager.
 - UI code must not be called from the audio thread.
 - File loading, decoding, waveform analysis, and slow work must happen outside the audio thread.
+
+## Playback State Graph Contract
+
+- Canonical graph: `docs/rt/playback_state_graph.md`.
+- Machine-readable contract: `docs/rt/playback_state_graph_contract.yaml`.
+- ADR: `docs/rt/adr/0019-playback-state-graph-contract.md`.
+- Guardrail: `scripts/check_playback_state_graph_contract.py`.
+- Any task touching playback state, transport controls, source lifecycle, output mode, playlist navigation, seek, or playback/status labels must include a Playback State Graph Compliance Note before implementation and in the final response.
+- The compliance note must say whether the change conforms to the canonical graph, whether the YAML contract/tests/guardrails were updated, and why no realtime callback behavior was introduced.
+- The graph governs UI/background intent, state display, and policy labels only. It must not be used to justify parser, decoder, transport, SRC, source-lifetime, file I/O, or warning-formatting work inside the audio callback.
+- Any future deviation from the graph requires updating the Markdown graph, YAML contract, validation guardrail, tests, registry, and, for significant changes, a superseding ADR.
 
 <!-- BEGIN: RT_AUDIO_REUSE_AND_REGISTRY_POLICY -->
 

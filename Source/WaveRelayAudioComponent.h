@@ -19,7 +19,8 @@ class WaveRelayAudioComponent final : public juce::Component,
                                       private juce::ChangeListener,
                                       private juce::Timer,
                                       private juce::Slider::Listener,
-                                      private juce::Button::Listener
+                                      private juce::Button::Listener,
+                                      private juce::ComboBox::Listener
 {
 public:
     WaveRelayAudioComponent();
@@ -38,10 +39,14 @@ private:
     void sliderDragStarted (juce::Slider* slider) override;
     void sliderDragEnded (juce::Slider* slider) override;
     void buttonClicked (juce::Button* button) override;
+    void comboBoxChanged (juce::ComboBox* comboBox) override;
 
     wave_relay::ui::DeviceStatusInput collectDeviceStatus();
     wave_relay::ui::PlaybackStatusInput collectPlaybackStatus() const;
     void updateDeviceStatus();
+    void updateOutputDeviceSelector();
+    void applySelectedOutputDeviceOutsideCallback (const juce::String& outputDeviceName);
+    void updateDeviceStatusLabel();
     void applySourcePreparationSnapshot (const wave_relay::ui::SourcePreparationSnapshot& snapshot);
     void updateSourceStatus();
     void updateMetadataStatus();
@@ -55,6 +60,9 @@ private:
     void clearRuntimeSourceOutsideCallback (bool reattachCallback = true);
     void connectRuntimeSourceOutsideCallback (const wave_relay::ui::SourcePreparationSnapshot& snapshot);
     bool runtimeTransportIsAvailable() const noexcept;
+    wave_relay::ui::PlaybackGraphState evaluateCurrentGraphPolicy() const;
+    void updateGraphStateForCurrentPolicy (bool preserveActiveTransport);
+    void updateEngineActiveOutputChannelsOutsideCallback();
     void updateTransportControls();
     void updateSeekProgressDisplay();
     void setOutputModeOutsideCallback (wave_relay::rt::PlaybackOutputMode mode);
@@ -73,6 +81,7 @@ private:
     juce::GroupComponent meterPanel;
     juce::GroupComponent warningPanel;
     juce::GroupComponent reportPanel;
+    juce::ComboBox outputDeviceSelector;
     juce::Label deviceStatus;
     juce::TextButton openFileButton;
     juce::TextButton openFolderButton;
@@ -120,5 +129,9 @@ private:
     juce::int64 runtimeSourceLengthSamples = 0;
     bool updatingSeekSlider = false;
     bool seekDragInProgress = false;
+    bool updatingOutputDeviceSelector = false;
+    bool outputDeviceSwitchInProgress = false;
+    std::string outputDeviceSelectionStatus = "Device selection: current system/default output.";
+    wave_relay::ui::PlaybackGraphState playbackGraphState = wave_relay::ui::PlaybackGraphState::NoSource;
     wave_relay::rt::PlaybackOutputMode currentOutputMode = wave_relay::rt::PlaybackOutputMode::oneToOne;
 };

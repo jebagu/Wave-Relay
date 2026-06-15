@@ -25,8 +25,16 @@ require_file "docs/rt/realtime-audio-code-library-index.md"
 require_file "docs/rt/realtime_contract.md"
 require_file "docs/rt/codex_workflow.md"
 require_file "docs/rt/thread_map.md"
+require_file "docs/rt/playback_state_graph.md"
+require_file "docs/rt/playback_state_graph_contract.yaml"
+require_file "docs/rt/adr/0019-playback-state-graph-contract.md"
 require_file "docs/rt/adr/README.md"
 require_file "docs/rt/adr/template.md"
+require_file "scripts/check_playback_state_graph_contract.py"
+
+if ! python3 "scripts/check_playback_state_graph_contract.py"; then
+  fail "Playback state graph contract check failed."
+fi
 
 if [[ -f "docs/rt/realtime-audio-code-library-index.md" ]]; then
   if ! grep -Fq "$SHARED_INDEX" "docs/rt/realtime-audio-code-library-index.md"; then

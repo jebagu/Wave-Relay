@@ -4,11 +4,11 @@ Date: 2026-06-15
 
 ## Status
 
-Accepted
+Superseded by ADR 0020 for `1:1 discrete` partial-output playback.
 
 ## Context
 
-Runtime user-file playback can now install a decoded `juce::MemoryAudioSource` and control Play, Pause, Stop, and Seek. The default 1:1 discrete output path correctly blocks playback when the current Core Audio device has fewer active output channels than the routed source width. On ordinary stereo hardware, this can look like a playback failure after opening a 32-channel CH### source.
+Runtime user-file playback can now install a decoded `juce::MemoryAudioSource` and control Play, Pause, Stop, and Seek. This ADR originally treated the default 1:1 discrete output path as blocked when the current Core Audio device had fewer active output channels than the routed source width. ADR 0020 supersedes that behavior with partial 1:1 playback on matching active outputs.
 
 The app already has a tested mono monitor path in `PlaybackEngine`. That path is intentionally not bit-perfect: it sums finite readable source channels to output channel 1 only, does not produce stereo, does not normalize, and is not physical speaker proof.
 
