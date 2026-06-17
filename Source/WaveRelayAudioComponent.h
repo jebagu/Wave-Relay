@@ -7,6 +7,7 @@
 #include "ui/DeviceStatusModel.h"
 #include "ui/MetadataSidecar.h"
 #include "ui/MeterDisplayModel.h"
+#include "ui/MeterStripComponent.h"
 #include "ui/PlaybackPreparation.h"
 #include "ui/PlaybackStatusModel.h"
 #include "ui/SourceValidation.h"
@@ -110,6 +111,7 @@ private:
     juce::Label seekReadoutLabel;
     juce::Label playbackStatus;
     juce::Label metadataStatus;
+    wave_relay::ui::MeterStripComponent meterStrip;
     juce::Label meterStatus;
     juce::Label warningStatus;
     juce::TextButton reportButton;

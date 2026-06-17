@@ -39,7 +39,7 @@ struct OneToOnePlaybackState final
 class PlaybackEngine final
 {
 public:
-    static constexpr int maxProgramChannels = 32;
+    static constexpr int maxProgramChannels = 31;
 
     void prepare (int samplesPerBlockExpected, double sampleRate);
     void release();

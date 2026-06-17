@@ -525,7 +525,7 @@ Preparation required outside callback:
 - Discover source channel counts, sample frames, sample rate, and bit depth.
 - Enforce deterministic multi-mono ordering from exactly one unambiguous `CH###` token anywhere in each WAV-family filename stem.
 - Reject missing, duplicate, gapped, or ambiguous `CH###` tokens, mismatched sample counts, mixed bit depths, and mixed sample rates until SRC alignment is implemented.
-- Surface warnings for source channels above CH032 in future 1:1 mode.
+- Surface warnings for source channels above CH031 in 1:1 mode.
 - Publish preparing/completed/failed/cancelled/stale preparation snapshots.
 - Ignore stale worker completions when a newer source selection exists.
 - Keep UI mutation on the message-thread completion path.
@@ -561,7 +561,7 @@ Notes:
 - This phase validates selected single-file and multi-mono folder source metadata on the background preparation path and models prepared playback state only.
 - `PlaybackPreparation` now decodes valid selected sources into shared memory buffers on the background path.
 - `PlaybackPreparation` approves only decoded `MemoryAudioSource` callback pull with quiesced source handoff; direct file-backed `AudioFormatReaderSource`, `AudioTransportSource`, and `BufferingAudioSource` callback pulls are rejected.
-- 33-channel single-file sources validate with a warning that 1:1 mode will ignore channels above CH032.
+- 32+ channel sources validate with a warning that 1:1 mode will ignore channels above CH031.
 - Multi-mono validation accepts a single unambiguous `CH###` token anywhere in the filename stem, requires deterministic contiguous `CH001`... ordering, and runs outside the message/audio callbacks in the app source-open workflow.
 - U2 adds request-id replacement/cancel behavior; stale preparation completions are ignored.
 - U3 records Gate 7 callback-source acceptance for decoded memory only.
@@ -571,7 +571,7 @@ Notes:
 
 Purpose:
 
-- Tracks 32-channel program meter, mono downmix meter, and possible future telemetry publication.
+- Tracks the fixed source/file meter surface of CH001-CH030 plus LFE, the Mono Monitor Out meter, graphical meter-row display, and possible future telemetry publication.
 
 Status:
 
@@ -585,11 +585,14 @@ Files:
 - `Source/rt/PlaybackEngine.cpp`
 - `Source/ui/MeterDisplayModel.h`
 - `Source/ui/MeterDisplayModel.cpp`
+- `Source/ui/MeterStripComponent.h`
+- `Source/ui/MeterStripComponent.cpp`
 - `Source/WaveRelayAudioComponent.h`
 - `Source/WaveRelayAudioComponent.cpp`
 - `tests/rt/MeterHandoffTest.cpp`
 - `tests/ui/MeterDisplayModelTest.cpp`
 - `docs/rt/adr/0009-bounded-latest-peak-meter-handoff.md`
+- `docs/rt/adr/0021-source-file-meter-surface.md`
 - `scripts/run_tests.sh`
 
 Callback reachable:
@@ -605,20 +608,21 @@ Callback entry points:
 
 Thread ownership:
 
-- UI thread: `WaveRelayAudioComponent::timerCallback` polls snapshots and `MeterDisplayModel` formats display text.
-- Audio thread: `PlaybackEngine` publishes bounded latest-value program and mono meter stats after routing, or silence stats for blocked/stopped paths.
+- UI thread: `WaveRelayAudioComponent::timerCallback` polls snapshots, updates the graphical `MeterStripComponent`, and uses `MeterDisplayModel` for compact display text.
+- Audio thread: `PlaybackEngine` publishes bounded latest-value source/file and mono meter stats after pulling the prepared source block, or silence stats for blocked/stopped paths.
 - Background thread: future telemetry transport if approved, never from callback.
 
 Reuse decision:
 
-- Bounded peak/clip/non-finite latest-value handoff using fixed atomics, JUCE `AudioBuffer<float>` scratch storage, and UI-side `juce::Decibels` formatting.
+- Bounded source RMS/peak/clip/non-finite latest-value handoff using fixed atomics, JUCE `AudioBuffer<float>` scratch storage, prepared JUCE RMS ballistics, UI-side `juce::Decibels` formatting, and JUCE `Component::paint` rendering with continuous RMS rails, peak markers, dB ticks, and clip caps.
 
 JUCE classes or patterns:
 
 - `juce::AudioBuffer<float>` for prepared-source scratch samples.
+- `juce::dsp::BallisticsFilter<float>` in RMS mode for source/file and mono activity values.
 - `juce::Decibels` for UI-side dB text formatting.
 - `juce::Timer` for display-cadence UI polling.
-- `juce::dsp::BallisticsFilter` was searched and rejected for this phase because no VU/PPM ballistics are implemented.
+- `juce::Component::paint` for the UI-thread-only graphical Source CH001-CH030 plus LFE plus Mono Monitor Out meter row, including continuous RMS body fill, peak line display, fixed dB tick marks, and clip/non-finite indicators.
 
 External libraries:
 
@@ -630,31 +634,34 @@ Local library index entries searched:
 - `Decision: study`
 - `Decision: manual-review`
 - `Decision: avoid`
-- Search terms: `VU`, `PPM`, `LUFS`, `R128`, `BS.1770`, `true peak`, `dBTP`, `BallisticsFilter`, `Decibels`, `FloatVectorOperations`, `SPSC`, `seqlock`, `latest value`, `CHOC SPSC FIFO`
+- Search terms: `VU`, `PPM`, `LUFS`, `R128`, `BS.1770`, `true peak`, `dBTP`, `BallisticsFilter`, `Decibels`, `FloatVectorOperations`, `Component::paint`, `Timer`, `SPSC`, `seqlock`, `latest value`, `CHOC SPSC FIFO`
 
 Dependency/license status:
 
 - No external dependency added.
 - Existing JUCE dependency only; shared realtime index notes JUCE 8+ is AGPL-3.0/commercial.
+- Existing JUCE DSP module added for `juce::dsp::BallisticsFilter`.
 - CHOC SPSC FIFO was searched but not added.
 
 Allowed callback operations:
 
 - Clear output buffers.
-- Bounded scan of up to 32 output channels over the current callback block.
-- Bounded scan of readable prepared-source scratch channels for mono downmix peak, including source channels above CH032.
-- Simple absolute-value peak, clip-threshold count, non-finite count, and atomic stores/fetch-adds.
+- Bounded scan of up to 31 fixed prepared-source scratch slots for source/file RMS, peak, and clip display, publishing silence for missing source slots.
+- Bounded scan of readable prepared-source scratch channels for mono monitor RMS/peak, including source channels above the visible source-meter surface.
+- Simple absolute-value peak, JUCE RMS ballistics, clip-threshold count, non-finite count, and atomic stores/fetch-adds.
 
 Forbidden callback operations:
 
-- UI drawing, UI label updates, string formatting, dB formatting, logging, allocation, locks, file I/O, device enumeration, networking, IPC, JSON parsing, telemetry transport setup, VU/PPM/LUFS/true-peak calculations, and blocking waits.
+- UI drawing, UI label updates, string formatting, dB formatting, logging, allocation, locks, file I/O, device enumeration, networking, IPC, JSON parsing, telemetry transport setup, custom VU/PPM/LUFS/true-peak calculations, and blocking waits.
 
 Preparation required outside callback:
 
 - Construct fixed meter handoff storage with the playback engine.
+- Prepare fixed `juce::dsp::BallisticsFilter` instances outside the callback.
 - Allocate/resize source scratch buffers in `prepare` and `setPreparedSource`, outside the callback.
 - Configure prepared-source channel counts and active output counts outside the callback.
 - Poll and format meter snapshots from the UI thread.
+- Paint the graphical meter row on the UI thread only.
 
 Tests and guardrails:
 
@@ -667,7 +674,7 @@ Tests and guardrails:
 
 Manual verification:
 
-- Launch the app and confirm the program and mono meter label is always visible.
+- Launch the app and confirm the graphical source/file meter row plus Mono Monitor Out meter is visible.
 - With no prepared source configured, meter display should show silence, no clips, and no physical-speaker proof claim.
 - Future user-file playback must confirm meter movement separately from DVS subscription and physical Sonic Sphere output.
 
@@ -681,8 +688,10 @@ Last audited:
 
 Notes:
 
-- Current meters are latest block peak/clip/non-finite indicators only.
-- No VU, PPM, LUFS, BS.1770, true-peak, dBTP, telemetry transport, SPSC FIFO, seqlock, or network publication exists.
+- Current graphical bars are RMS source activity indicators; peak/clip/non-finite values remain in the latest snapshot for diagnostics.
+- The LFE slot is source channel 31 / CH031 and remains visible but silent when the source has no 31st channel.
+- Source/file meters are decoded source activity before hardware-output proof; physical output availability does not suppress active source meters.
+- No custom VU, PPM, LUFS, BS.1770, true-peak, dBTP, telemetry transport, SPSC FIFO, seqlock, or network publication exists.
 - Meter movement is local software evidence only; it is not Dante subscription proof or physical Sonic Sphere output proof.
 
 ## AUD-006: Audio Documentation And Guardrails
@@ -1017,7 +1026,7 @@ Preparation required outside callback:
 - Device enumeration and device-list scanning must stay on the UI/background side.
 - Output-device selection and device reconfiguration must stay on the UI side.
 - Playback intent must be paused/stopped and graph policy re-evaluated after any output-device switch.
-- High-channel output status is only a visible-device capability hint until a later direct routing/device-validation milestone proves 30/31/32-channel production output.
+- High-channel output status is only a visible-device capability hint until a later direct routing/device-validation milestone proves 31-channel production output.
 
 Tests and guardrails:
 
@@ -1048,7 +1057,7 @@ Notes:
 
 - `DeviceStatusModel` deliberately says `visible` and `hints` rather than proof.
 - Device selection is user-facing device-manager setup only; it does not claim Dante routing, virtual-device capture, or physical Sonic Sphere proof.
-- Direct Core Audio stream-configuration validation is deferred until JUCE's visible channel counts are proven insufficient for real 30/31/32-channel production routing.
+- Direct Core Audio stream-configuration validation is deferred until JUCE's visible channel counts are proven insufficient for real 31-channel production routing.
 
 ## AUD-009: Internal 32-Channel Channel-Walk Test Signal
 
@@ -1309,7 +1318,7 @@ Callback entry points:
 Thread ownership:
 
 - UI/background thread: owns source validation, source preparation, decoded memory-source lifetime, active output count updates, explicit output-mode selection, stopped source install, quiesced source handoff, play/pause/stop commands, seek/progress UI display, and quiesced seek/reset.
-- Audio thread: owns bounded clearing, at-least-one-output capacity checks, atomic play-intent/status/progress reads/writes, source pull from the already-prepared source, and partial first-32-channel 1:1 output copies for matching active outputs.
+- Audio thread: owns bounded clearing, at-least-one-output capacity checks, atomic play-intent/status/progress reads/writes, source pull from the already-prepared source, and partial first-31-channel 1:1 output copies for matching active outputs.
 - Background thread: decodes source PCM into memory before UI-thread install.
 
 Reuse decision:
@@ -1554,7 +1563,7 @@ Tests and guardrails:
 
 Manual verification:
 
-- Headless acceptance renders the mono monitor path into memory buffers and verifies channel 1 output, channel 2 silence, above-32-channel contribution, non-finite silencing, insufficient-output blocking, and meter publication without requiring a listener or Core Audio hardware.
+- Headless acceptance renders the mono monitor path into memory buffers and verifies channel 1 output, channel 2 silence, above-31-channel contribution, non-finite silencing, insufficient-output blocking, and meter publication without requiring a listener or Core Audio hardware.
 - Built-in output/headphones mono monitor can now be selected explicitly from the Playback Truth panel for local audition only.
 - Do not treat local mono playback or local meter movement as physical Sonic Sphere proof.
 
@@ -1570,7 +1579,7 @@ Notes:
 
 - Mono monitor playback is intentionally not bit-perfect.
 - Mono monitor output is an unnormalized deterministic sum to output channel 1 only.
-- Channels above CH032 are included when readable in prepared-source scratch.
+- Channels above CH031 are included when readable in prepared-source scratch.
 - The app currently exposes no user-facing output-mode switch and configures no prepared user source, so the visible app remains silent.
 
 ## AUD-013: Master Volume And Playback Truth Status
@@ -2091,7 +2100,7 @@ Notes:
 
 Purpose:
 
-- Tracks Phase 15 local qualification evidence for headless mono monitor, 32-channel 1:1 identity, 33-channel ignore behavior, inactive-channel silence, device availability notes, and proof-lane labels before any Dante/Sonic Sphere production claim.
+- Tracks Phase 15 local qualification evidence for headless mono monitor, 31-channel 1:1 identity, 32+ channel ignore behavior, inactive-channel silence, device availability notes, and proof-lane labels before any Dante/Sonic Sphere production claim.
 
 Status:
 
@@ -2308,7 +2317,7 @@ Manual verification:
 
 - Fill out `docs/testing/production-gate-artifacts/production-result-template.md`.
 - Attach the Dante Controller route export.
-- Attach channel-walk observation or trusted capture evidence for CH001 through CH032.
+- Attach channel-walk observation or trusted capture evidence for CH001 through CH030 plus LFE/CH031.
 - Attach the 30-minute soak result.
 - Choose exactly one label whose required evidence is present.
 
@@ -3218,7 +3227,7 @@ Manual verification:
 - Human-reported local mono-monitor evidence is present in `docs/testing/local-monitor-proof.md`.
 - `scripts/record_local_monitor_proof.sh` now provides the exact local-monitor evidence capture path.
 - Local-ready is not assigned as a public release label until the evidence includes exact output device, active app build, source file, output mode, expected audible result, and observed result.
-- Virtual-device-proven is not claimed until BlackHole 32/64 or equivalent capture proves CH001-CH032 identity and inactive-channel silence.
+- Virtual-device-proven is not claimed until BlackHole 32/64 or equivalent capture proves CH001-CH030 plus LFE/CH031 identity and inactive-channel silence.
 - Dante-ready, Dante-routed, and Speaker-proven remain unclaimed without Dante Controller route export and physical/trusted capture proof.
 
 Real-time risk:

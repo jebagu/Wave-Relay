@@ -20,7 +20,7 @@ struct DeviceStatusSummary final
 {
     bool hasCurrentDevice = false;
     bool hasStereoOutput = false;
-    bool hasLogical32Output = false;
+    bool hasLogical31Output = false;
     bool hasDanteVirtualSoundcardHint = false;
     bool hasBlackHoleHint = false;
     std::string statusText;

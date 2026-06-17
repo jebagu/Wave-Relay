@@ -38,25 +38,25 @@ DeviceStatusSummary summarizeDeviceStatus (const DeviceStatusInput& input)
     DeviceStatusSummary summary;
     summary.hasCurrentDevice = ! input.currentDeviceName.empty();
     summary.hasStereoOutput = input.availableOutputChannels >= 2;
-    summary.hasLogical32Output = input.availableOutputChannels >= 32;
+    summary.hasLogical31Output = input.availableOutputChannels >= 31;
     summary.hasDanteVirtualSoundcardHint = anyDeviceContains (input, "Dante Virtual Soundcard")
                                            || anyDeviceContains (input, "DVS");
     summary.hasBlackHoleHint = anyDeviceContains (input, "BlackHole");
 
     if (! summary.hasCurrentDevice)
         summary.statusText = "No current Core Audio output device.";
-    else if (summary.hasLogical32Output)
-        summary.statusText = "32-channel-capable output is visible. Physical Sonic Sphere proof is not verified.";
+    else if (summary.hasLogical31Output)
+        summary.statusText = "31-channel-capable output is visible. Physical Sonic Sphere proof is not verified.";
     else if (summary.hasStereoOutput)
-        summary.statusText = "Stereo output is visible. 1:1 partial playback is available, but full-width 32-channel proof is not available on the current device.";
+        summary.statusText = "Stereo output is visible. 1:1 partial playback is available, but full-width 31-channel proof is not available on the current device.";
     else
         summary.statusText = "Current output device has fewer than 2 visible output channels.";
 
-    if (! summary.hasLogical32Output)
-        summary.warnings.push_back ("Insufficient visible outputs for full-width 32-channel 1:1 proof.");
+    if (! summary.hasLogical31Output)
+        summary.warnings.push_back ("Insufficient visible outputs for full-width 31-channel 1:1 proof.");
 
-    if (summary.hasCurrentDevice && input.activeOutputChannels < 32)
-        summary.warnings.push_back ("Insufficient active outputs for full-width 32-channel 1:1 proof; partial 1:1 playback can use the active channels.");
+    if (summary.hasCurrentDevice && input.activeOutputChannels < 31)
+        summary.warnings.push_back ("Insufficient active outputs for full-width 31-channel 1:1 proof; partial 1:1 playback can use the active channels.");
 
     summary.warnings.push_back ("Physical Sonic Sphere/Dante output proof is missing until hardware route verification passes.");
 

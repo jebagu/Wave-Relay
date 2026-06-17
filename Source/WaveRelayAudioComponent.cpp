@@ -377,8 +377,8 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     configureBodyLabel (metadataStatus, 13.0f);
     addAndMakeVisible (metadataStatus);
 
-    configureBodyLabel (meterStatus, 11.0f);
-    meterStatus.setMinimumHorizontalScale (0.65f);
+    configureBodyLabel (meterStatus, 10.0f);
+    meterStatus.setMinimumHorizontalScale (0.72f);
     addAndMakeVisible (meterStatus);
 
     configureBodyLabel (railMeterStatus, 10.0f);
@@ -408,6 +408,7 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     settingsTab.addAndMakeVisible (deviceStatus);
     settingsTab.addAndMakeVisible (playbackStatus);
     diagnosticsTab.addAndMakeVisible (metadataStatus);
+    diagnosticsTab.addAndMakeVisible (meterStrip);
     diagnosticsTab.addAndMakeVisible (meterStatus);
     diagnosticsTab.addAndMakeVisible (warningStatus);
     diagnosticsTab.addAndMakeVisible (reportButton);
@@ -594,7 +595,10 @@ void WaveRelayAudioComponent::resized()
     reportContent.removeFromTop (8);
     reportStatus.setBounds (reportContent);
     metadataStatus.setBounds (metadataPanel.getBounds().reduced (18, 24));
-    meterStatus.setBounds (meterPanel.getBounds().reduced (18, 24));
+    auto meterContent = meterPanel.getBounds().reduced (18, 24);
+    meterStatus.setBounds (meterContent.removeFromBottom (26));
+    meterContent.removeFromBottom (6);
+    meterStrip.setBounds (meterContent);
 }
 
 void WaveRelayAudioComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
@@ -1405,9 +1409,10 @@ void WaveRelayAudioComponent::updatePlaybackStatus()
 
 void WaveRelayAudioComponent::updateMeterStatus()
 {
-    const auto meterText = wave_relay::ui::formatMeterSnapshot (playbackEngine.readMeterSnapshot());
-    meterStatus.setText (meterText, juce::dontSendNotification);
-    railMeterStatus.setText (meterText, juce::dontSendNotification);
+    const auto snapshot = playbackEngine.readMeterSnapshot();
+    meterStrip.setSnapshot (snapshot);
+    meterStatus.setText (wave_relay::ui::formatMeterAlertSummary (snapshot), juce::dontSendNotification);
+    railMeterStatus.setText (wave_relay::ui::formatMeterRailSummary (snapshot), juce::dontSendNotification);
 }
 
 void WaveRelayAudioComponent::updateWarningStatus()

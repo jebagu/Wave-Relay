@@ -137,7 +137,7 @@ int main()
         auto pointers = channelPointers (outputs);
         engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 8);
 
-        ok = expect (near (outputs[0][0], 0.32f), "32-channel source should include every program channel in mono") && ok;
+        ok = expect (near (outputs[0][0], 0.32f), "32-channel source should include every decoded source channel in mono") && ok;
         ok = expect (near (outputs[1][0], 0.0f), "32-channel mono mode should render only output channel 1") && ok;
     }
 
@@ -152,7 +152,7 @@ int main()
         auto pointers = channelPointers (outputs);
         engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 8);
 
-        ok = expect (near (outputs[0][0], 1.0f), "mono downmix should include source channels above CH032") && ok;
+        ok = expect (near (outputs[0][0], 1.0f), "mono downmix should include source channels above CH031") && ok;
         ok = expect (near (outputs[1][0], 0.0f), "above-32 mono mode should still render only output channel 1") && ok;
     }
 

@@ -231,7 +231,7 @@ rejected_transitions:
   - "Any|BIT_PERFECT_TRUE|Non-unity volume; reject"
   - "Any|BIT_PERFECT_TRUE|SRC active or required; reject"
   - "Any|BIT_PERFECT_TRUE|Remapped, normalized, downmixed, bass-managed, soloed, muted, or modified path; reject"
-  - "Any|ROUTE_CHANNEL_ABOVE_32|Treating source channels above CH032 as 1:1 routed outputs; reject"
+  - "Any|ROUTE_CHANNEL_ABOVE_31|Treating source channels above CH031 as 1:1 routed outputs; reject"
   - "AudioCallback|PARSE_PLAYLIST|Playlist parsing in callback; reject"
   - "AudioCallback|PARSE_M3U|M3U parsing in callback; reject"
   - "AudioCallback|PARSE_METADATA|Metadata, sidecar, image, JSON, XML, YAML, or filename parsing in callback; reject"

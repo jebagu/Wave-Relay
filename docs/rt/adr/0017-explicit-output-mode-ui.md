@@ -38,4 +38,4 @@ Mode changes use the existing `PlaybackEngine::setOutputModeOutsideCallback` pat
 - Users with stereo output can select Mono downmix to hear a local monitor signal from multichannel material.
 - Mono downmix is visibly marked as not bit-perfect and monitor-only.
 - 1:1 discrete remains the default and remains blocked when active output capacity is insufficient.
-- 32-channel program meters and mono downmix meter remain visible in both modes.
+- Source/file meters and Mono Monitor Out meter remain visible in both modes.

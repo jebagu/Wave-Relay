@@ -10,7 +10,7 @@ namespace wave_relay::ui
 {
 namespace
 {
-constexpr int maxOneToOneChannels = 32;
+constexpr int maxOneToOneChannels = 31;
 
 std::unique_ptr<juce::AudioFormatManager> createFormatManager()
 {
@@ -86,7 +86,7 @@ void populateSingleReaderFacts (SourceValidationResult& result, const juce::Audi
     result.bitsPerSample = static_cast<int> (reader.bitsPerSample);
 
     if (result.ignoredOneToOneChannels > 0)
-        result.warnings.push_back ("1:1 mode will ignore source channels above CH032.");
+        result.warnings.push_back ("1:1 mode will ignore source channels above CH031.");
 }
 
 SourceValidationResult validResult (SourceKind kind)
@@ -145,7 +145,7 @@ std::string formatSourceValidationSummary (const SourceValidationResult& result,
     output << "\nChannels: " << result.sourceChannels
            << " source, " << result.routedOneToOneChannels
            << " 1:1 routed, " << result.ignoredOneToOneChannels
-           << " ignored above CH032";
+           << " ignored above CH031";
     output << "\nMono inclusion: " << result.sourceChannels << " channel(s)";
     output << "\nSample rate: " << (result.sampleRate > 0.0 ? std::to_string (static_cast<int> (std::round (result.sampleRate))) + " Hz" : "unknown");
     output << "\nBit depth/category: " << result.bitsPerSample << " / " << sourceFormatCategory (result.bitsPerSample);
@@ -289,7 +289,7 @@ SourceValidationResult validateMultiMonoFolder (const juce::File& folder)
     result.summary = "Multi-mono WAV-family source validated.";
 
     if (result.ignoredOneToOneChannels > 0)
-        result.warnings.push_back ("1:1 mode will ignore source channels above CH032.");
+        result.warnings.push_back ("1:1 mode will ignore source channels above CH031.");
 
     return result;
 }

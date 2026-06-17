@@ -92,23 +92,24 @@ int main()
 
     {
         wave_relay::rt::PlaybackEngine engine;
-        CountingPositionableSource source (32, 128);
+        CountingPositionableSource source (31, 128);
         std::vector<std::vector<float>> outputs (34, std::vector<float> (16, -1.0f));
         auto pointers = channelPointers (outputs);
 
         engine.prepare (16, 48000.0);
-        engine.setPreparedSource (&source, 32, 34);
+        engine.setPreparedSource (&source, 31, 34);
         engine.startOutsideCallback();
         engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 16);
 
         ok = expect (engine.getState().status == wave_relay::rt::OneToOnePlaybackStatus::playing,
-                     "32-channel source should play when output capacity is sufficient") && ok;
+                     "31-channel source should play when output capacity is sufficient") && ok;
 
-        for (int channel = 0; channel < 32; ++channel)
+        for (int channel = 0; channel < 31; ++channel)
             ok = expect (near (outputs[static_cast<size_t> (channel)][3],
                                static_cast<float> ((channel + 1) * 1000 + 3)),
-                         "32-channel source should map channel N to output N") && ok;
+                         "31-channel source should map channel N to output N") && ok;
 
+        ok = expect (near (outputs[31][3], 0.0f), "output channel 32 should remain silent") && ok;
         ok = expect (near (outputs[32][3], 0.0f), "output channel 33 should remain silent") && ok;
         ok = expect (near (outputs[33][3], 0.0f), "output channel 34 should remain silent") && ok;
     }
@@ -124,20 +125,21 @@ int main()
         engine.startOutsideCallback();
         engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 16);
 
-        ok = expect (engine.getState().routedChannels == 32,
-                     "33-channel source should route only first 32 channels in 1:1 mode") && ok;
-        ok = expect (near (outputs[31][5], 32005.0f), "channel 32 should map normally") && ok;
+        ok = expect (engine.getState().routedChannels == 31,
+                     "33-channel source should route only first 31 channels in 1:1 mode") && ok;
+        ok = expect (near (outputs[30][5], 31005.0f), "channel 31 should map normally") && ok;
+        ok = expect (near (outputs[31][5], 0.0f), "source channel 32 should not reach output channel 32") && ok;
         ok = expect (near (outputs[32][5], 0.0f), "source channel 33 should not reach output channel 33") && ok;
     }
 
     {
         wave_relay::rt::PlaybackEngine engine;
-        CountingPositionableSource source (32, 128);
+        CountingPositionableSource source (31, 128);
         std::vector<std::vector<float>> outputs (32, std::vector<float> (16, -1.0f));
         auto pointers = channelPointers (outputs);
 
         engine.prepare (16, 48000.0);
-        engine.setPreparedSource (&source, 32, 31);
+        engine.setPreparedSource (&source, 31, 30);
         engine.startOutsideCallback();
         engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 16);
 
@@ -145,14 +147,16 @@ int main()
                      "partial output capacity should still play available 1:1 channels") && ok;
         ok = expect (source.getPullCount() == 1, "partial 1:1 playback should pull source audio") && ok;
         ok = expect (near (outputs[0][3], 1003.0f), "partial 1:1 playback should render CH001 to output 1") && ok;
-        ok = expect (near (outputs[30][3], 31003.0f), "partial 1:1 playback should render the last active output channel") && ok;
+        ok = expect (near (outputs[29][3], 30003.0f), "partial 1:1 playback should render the last active output channel") && ok;
+        ok = expect (near (outputs[30][3], 0.0f), "partial 1:1 playback should leave inactive LFE output silent") && ok;
         ok = expect (near (outputs[31][3], 0.0f), "partial 1:1 playback should leave unavailable output channels silent") && ok;
 
-        engine.setActiveOutputChannelsOutsideCallback (32);
+        engine.setActiveOutputChannelsOutsideCallback (31);
         engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 16);
         ok = expect (engine.getState().status == wave_relay::rt::OneToOnePlaybackStatus::playing,
                      "outside-callback active output width changes should keep 1:1 playback running") && ok;
-        ok = expect (near (outputs[31][3], 32019.0f), "full-width repair should render CH032 to output 32") && ok;
+        ok = expect (near (outputs[30][3], 31019.0f), "full-width repair should render LFE/CH031 to output 31") && ok;
+        ok = expect (near (outputs[31][3], 0.0f), "full-width repair should keep output 32 silent") && ok;
     }
 
     {
@@ -167,9 +171,17 @@ int main()
         engine.renderOneToOne (pointers.data(), static_cast<int> (pointers.size()), 0, 16);
 
         ok = expect (engine.getState().status == wave_relay::rt::OneToOnePlaybackStatus::playing,
-                     "32-channel source should play partially on a stereo output") && ok;
+                     "32-channel source should play partially on a stereo output with fixed 31-channel source meters") && ok;
         ok = expect (near (outputs[0][3], 1003.0f), "stereo partial 1:1 should map CH001 to output 1") && ok;
         ok = expect (near (outputs[1][3], 2003.0f), "stereo partial 1:1 should map CH002 to output 2") && ok;
+
+        const auto snapshot = engine.readMeterSnapshot();
+        ok = expect (snapshot.sourceMeterChannelCount == 31,
+                     "stereo partial 1:1 should still publish all 31 source meter slots") && ok;
+        ok = expect (near (snapshot.sourcePeaks[0], 1015.0f),
+                     "stereo partial source meter should show decoded CH001 activity") && ok;
+        ok = expect (near (snapshot.sourcePeaks[30], 31015.0f),
+                     "stereo partial LFE source meter should show decoded channel 31 activity beyond hardware output") && ok;
     }
 
     {

@@ -122,8 +122,9 @@ int main()
         ok = expect (near (outputs[1][0], 0.0f), "channel 2 should be cleared and silent") && ok;
         ok = expect (near (outputs[1][1], 0.0f), "channel 2 should stay silent across the block") && ok;
         ok = expect (near (outputs[1][7], 0.0f), "channel 2 should not retain stale sample data") && ok;
-        ok = expect (near (snapshot.programPeaks[0], 0.95f), "program meter channel 1 should reflect rendered mono output") && ok;
-        ok = expect (near (snapshot.programPeaks[1], 0.0f), "program meter channel 2 should remain silent") && ok;
+        ok = expect (snapshot.sourceMeterChannelCount == 31, "source meters should keep the fixed 31-slot surface") && ok;
+        ok = expect (near (snapshot.sourcePeaks[0], 0.25f), "CH001 source meter should reflect decoded source channel 1") && ok;
+        ok = expect (near (snapshot.sourcePeaks[1], 0.30f), "CH002 source meter should reflect decoded source channel 2") && ok;
         ok = expect (near (snapshot.monoPeak, 0.95f), "mono meter should match the headless mono acceptance signal") && ok;
         ok = expect (snapshot.nonFiniteCount == 1, "non-finite source samples should be counted and silenced") && ok;
     }
@@ -146,7 +147,11 @@ int main()
         ok = expect (state.status == wave_relay::rt::OneToOnePlaybackStatus::blockedInsufficientOutputs, "headless gate should catch insufficient active output capacity") && ok;
         ok = expect (near (outputs[0][0], 0.0f), "blocked render should clear output channel 1") && ok;
         ok = expect (near (outputs[1][0], 0.0f), "blocked render should clear output channel 2") && ok;
-        ok = expect (near (snapshot.monoPeak, 0.0f), "blocked render should publish silence to the mono meter") && ok;
+        ok = expect (snapshot.sourceMeterChannelCount == 31, "blocked render should keep 31 visible source meter slots") && ok;
+        ok = expect (near (snapshot.sourcePeaks[0], 0.25f), "blocked render should still publish decoded CH001 source peak") && ok;
+        ok = expect (snapshot.sourceRms[0] > 0.0f, "blocked render should still publish decoded CH001 RMS source activity") && ok;
+        ok = expect (near (snapshot.monoPeak, 0.5f), "blocked render should still publish decoded mono source peak") && ok;
+        ok = expect (engine.getNextReadPosition() == 0, "blocked source-meter tap should not advance transport progress") && ok;
     }
 
     if (! ok)

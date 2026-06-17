@@ -7,7 +7,7 @@ Execution rule: one milestone per future Codex task unless a human explicitly br
 
 ## 1. Overview
 
-Wave Relay is a macOS JUCE utility for WAV-family playback, Core Audio output selection, always-visible metering, safe mono monitoring, and production-oriented 32-channel output checks.
+Wave Relay is a macOS JUCE utility for WAV-family playback, Core Audio output selection, always-visible metering, safe mono monitoring, and production-oriented 31-channel output checks.
 
 This package does not implement Wave Relay. It defines the safest order for future implementation.
 
@@ -16,14 +16,14 @@ Core product behavior to preserve:
 1. Play a single interleaved WAV-family file.
 2. Play a multi-mono folder.
 3. Support readable sources with any source channel count.
-4. Route at most 32 source channels in 1:1 mode.
-5. Ignore source channels above 32 in 1:1 mode, with a visible warning.
-6. Include all readable source channels, including channels above 32, in mono downmix when safe.
+4. Route at most 31 source channels in 1:1 mode.
+5. Ignore source channels above 31 in 1:1 mode, with a visible warning.
+6. Include all readable source channels, including channels above 31, in mono downmix when safe.
 7. Output to any Core Audio device.
-8. Treat the Sonic Sphere production target as a 32-channel logical surface: CH001 through CH030 full-range, CH031 LFE 1, CH032 LFE 2.
+8. Treat the Sonic Sphere production target as a 31-channel logical surface: CH001 through CH030 full-range, CH031 LFE.
 9. Use Dante Virtual Soundcard or another Dante/Core Audio device as the normal Sonic Sphere production path.
-10. Always show the 32-channel program meter.
-11. Always show the mono downmix meter.
+10. Always show the 31-channel source meter.
+11. Always show the Mono Monitor Out meter.
 12. Keep those meters visible regardless of device, channel count, output mode, DVS state, local monitor state, or mono/1:1 mode.
 13. Do not build a dedicated custom SRC engine for the first basic release.
 14. Prefer JUCE for SRC when managed SRC is added.
@@ -106,21 +106,21 @@ Permitted inside callback-reachable code only after audit:
 Sonic Sphere FEY 30.1 reference status:
 
 - No separate FEY 30.1 reference file exists in this checkout.
-- The PRD defines the production surface as 30 full-range speaker channels plus 2 LFE channels.
+- The PRD defines the production surface as 30 full-range speaker channels plus one LFE channel.
 - The shared realtime index includes Sonic Sphere, 30.1, 31-channel, Dante, DVS, and CoreAudio search keys and reinforces that hardware/Dante qualification is a separate manual gate.
 
 ## 4. Definitions
 
-- Program surface: fixed 32-channel logical surface.
+- Program surface: fixed 31-channel logical surface.
 - Full-range channels: CH001 through CH030.
-- LFE channels: CH031 LFE 1 and CH032 LFE 2.
-- 1:1 mode: source channel N maps to output channel N for channels 1 through 32.
-- Ignored source channels: source channels 33 and above in 1:1 mode.
-- Mono downmix: single mono monitor signal made from all readable source channels when safe, including channels above 32.
+- LFE channel: CH031 LFE.
+- 1:1 mode: source channel N maps to output channel N for channels 1 through 31.
+- Ignored source channels: source channels 32 and above in 1:1 mode.
+- Mono downmix: single mono monitor signal made from all readable source channels when safe, including channels above 31.
 - Bit-perfect: true only when 1:1 mode is active, source/device rates match, SRC is off, master volume is unity, and no audible modification is active.
 - SRC ON: sample-rate conversion is active or required; playback is not bit-perfect.
 - Local-ready: passes local monitor tests.
-- Multichannel-ready: passes local virtual 32-channel tests, such as BlackHole 32/64 if available.
+- Multichannel-ready: passes local virtual 31-channel tests, such as BlackHole 32/64 if available with at least 31 usable outputs.
 - Dante-ready: passes DVS and Dante Controller gates.
 - Speaker-proven: passes physical channel-walk or trusted capture proof at the real Sonic Sphere system.
 
@@ -401,9 +401,9 @@ Suggested copy/paste Figma prompt:
 ```text
 Design a single-window macOS professional audio utility named Wave Relay. It plays WAV-family files and multi-mono folders to Core Audio devices. The interface must feel like a focused production utility, not a marketing page.
 
-Required first-viewport surfaces: a permanent 32-channel program meter labeled CH001-CH030 plus LFE 1 and LFE 2, a permanent mono downmix meter, source/file information, transport controls, output device and output mode status, source rate/device rate/SRC/not-bit-perfect indicators, global volume, validation warning banner, basic metadata panel, expandable full metadata tray, album art placeholder, and channel mapping summary.
+Required first-viewport surfaces: a permanent 31-channel source meter labeled CH001-CH030 plus LFE, a permanent Mono Monitor Out meter, source/file information, transport controls, output device and output mode status, source rate/device rate/SRC/not-bit-perfect indicators, global volume, validation warning banner, basic metadata panel, expandable full metadata tray, album art placeholder, and channel mapping summary.
 
-The app must make risk visible: ignored channels above 32, insufficient output device channels, SRC ON, not bit-perfect, DVS detected but not physically proven, and Sonic Sphere physical proof not yet verified.
+The app must make risk visible: ignored channels above 31, insufficient output device channels, SRC ON, not bit-perfect, DVS detected but not physically proven, and Sonic Sphere physical proof not yet verified.
 
 Do not include per-channel faders in production mode. If solo/mute appears as a future inspection feature, visually isolate it from production 1:1 playback and mark it as not bit-perfect. Include subtle roadmap placeholders for channel walk, CSV validation report, local web UI, telemetry, and LFE generation without making them look available now.
 ```
@@ -1098,6 +1098,7 @@ Execution note, 2026-06-14:
 Objective test-plan note:
 
 - Also call `docs/testing/wave-relay-objective-audio-test-gate-plan.md`, Gate 9, when planning or closing this phase. That guide adds objective meter-correctness, mono-meter above-32 contribution, clip/non-finite, UI polling, and meter-proof-boundary evidence expectations; it supplements the tests below and does not replace any existing tests or audits.
+- Project note: meter accuracy needs a data-driven verification pass. Use deterministic golden fixtures with known per-channel RMS, peak, clip count, non-finite count, and silence/activity expectations, then compare `MeterHandoff` snapshots and UI display-model output against those expected values with explicit numeric tolerances. This proves the meters are reporting source truth accurately; it still does not prove Dante routing or physical speaker output.
 
 #### Milestones 9.1 Through 9.8
 
@@ -1134,6 +1135,7 @@ Implementation notes:
 Tests to add:
 
 - CH001-CH032 meter correctness
+- golden-fixture RMS/peak accuracy with explicit tolerance thresholds
 - mono meter includes above-32 source contribution
 - clip fixture triggers clip
 - silence shows silence
@@ -1807,14 +1809,13 @@ Minimum evidence for Dante-ready:
 - DVS production rate normally 48 kHz
 - Dante Controller route export
 - DVS and receiver in same clock domain
-- subscriptions from DVS channels 1-32 to intended receiver channels 1-32
-- 32-channel channel walk with expected app meters
+- subscriptions from DVS channels 1-31 to intended receiver channels 1-31
+- 31-channel channel walk with expected app meters
 
 Minimum evidence for Speaker-proven:
 
 - physical or trusted capture verification for channels 1-30
-- LFE 1 verification on channel 31
-- LFE 2 verification on channel 32, or documented target-system exception
+- LFE verification on channel 31
 - 30-minute soak with no dropouts, clock warnings, unexpected mutes, or increasing memory trend
 
 ## 15. Risks And Mitigations

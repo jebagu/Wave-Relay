@@ -262,7 +262,7 @@ The table uses these shorthand guards:
 | View warnings | `VIEW_WARNINGS` | same state | UI-only display. |
 | View report/proof labels | `VIEW_REPORT_PROOF_LABELS` | same state | Do not upgrade proof claims without human/hardware evidence. |
 | View channel mapping summary | `VIEW_CHANNEL_MAPPING_SUMMARY` | same state | Read-only routing summary. |
-| View meters | `VIEW_METERS` | same state | Always-visible 32-channel program meter and mono meter. |
+| View meters | `VIEW_METERS` | same state | Always-visible CH001-CH030 plus LFE source meters and Mono Monitor Out meter. |
 
 Keyboard bindings can map onto the same events: Space to `PLAY` or `PAUSE` depending on current state, Escape to `STOP`, Left to `SEEK_BACK`, Right to `SEEK_FORWARD`.
 
@@ -451,16 +451,16 @@ PlaybackGraphContext
 1. User clicks Open Folder.
 2. Folder validation runs outside callback.
 3. Each mono file must contain exactly one unambiguous `CH###` token in its stem, and channels must be contiguous from `CH001`.
-4. Validation and preparation succeed for 32 channels.
+4. Validation and preparation succeed for 32 decoded source channels.
 5. Current output mode is default `1:1 discrete`.
-6. Active output channels are 2, routed channels are 32.
+6. Active output channels are 2, routed channels are capped at 31.
 7. Graph enters `ReadyStopped`; Play is allowed.
-8. Playback maps CH001 to output 1 and CH002 to output 2. CH003-CH032 are unaudible on this device.
+8. Playback maps CH001 to output 1 and CH002 to output 2. CH003-CH031 are inaudible on this device; CH032 is decoded but outside the 31-channel 1:1 surface.
 9. UI shows `1:1 partial output - not bit-perfect` and explains that full-width proof needs more active outputs.
 
 ### 6.4 Switch from partial 1:1 to mono downmix
 
-1. Graph is in `ReadyStopped`, `Paused`, or `Playing` with partial 1:1 because a 32-channel source is selected on a stereo device.
+1. Graph is in `ReadyStopped`, `Paused`, or `Playing` with partial 1:1 because a multichannel source is selected on a stereo device.
 2. User explicitly selects `Mono downmix`.
 3. Graph enters `ChangingOutputMode`.
 4. Mode is applied outside callback.
@@ -587,7 +587,7 @@ PlaybackGraphContext
 - Bit-perfect true while `volumeLinear` is non-unity: reject.
 - Bit-perfect true while SRC is active or required: reject.
 - Bit-perfect true while production channels are remapped, normalized, downmixed, bass-managed, soloed, muted, partially unaudible, or otherwise modified: reject.
-- Treating source channels above CH032 as routed 1:1 outputs: reject. They can contribute to mono monitoring when readable and safe.
+- Treating source channels above CH031 as routed 1:1 outputs: reject. They can contribute to mono monitoring when readable and safe.
 - Stereo downmix, normalization, or bass management in mono monitor mode: reject.
 - Parsing playlist, m3u, JSON, XML, YAML, metadata, sidecars, images, or filenames in the audio callback: reject.
 - File I/O, folder scans, reader construction, source destruction, source reset, source seek, SRC setup, device enumeration, warning formatting, UI calls, logging, allocation, locks, waits, thread joins, networking, or report generation in the audio callback: reject.

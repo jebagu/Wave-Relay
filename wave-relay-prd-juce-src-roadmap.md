@@ -3,7 +3,7 @@
 **Status:** Draft PRD  
 **Primary platform:** macOS  
 **Primary framework:** JUCE over Core Audio  
-**Primary purpose:** Reliable WAV-family playback, visible metering, safe mono monitoring, and explicit multichannel output up to 32 channels.
+**Primary purpose:** Reliable WAV-family playback, visible metering, safe mono monitoring, and explicit multichannel output up to 31 channels.
 
 ## 1. Product Summary
 
@@ -16,12 +16,11 @@ The app supports two source shapes:
 
 Wave Relay has one canonical multichannel surface:
 
-- 32 logical channels total.
+- 31 logical channels total.
 - Channels 1 through 30 are full-range speaker channels.
-- Channel 31 is LFE 1.
-- Channel 32 is LFE 2.
+- Channel 31 is LFE.
 
-This 32-channel surface is always visible as a meter, regardless of the selected output device or output mode. A mono downmix meter is also always visible. These two meters are permanent diagnostic surfaces, not optional panels.
+This 31-channel source surface is always visible as a meter, regardless of the selected output device or output mode. A mono monitor meter is also always visible. These two meters are permanent diagnostic surfaces, not optional panels.
 
 Wave Relay must play to any Core Audio output device. For local devices with one or two outputs, mono downmix is the expected listening mode. For Sonic Sphere or Dante use, the expected production path is a Core Audio device such as Dante Virtual Soundcard or another Dante-compatible interface exposing enough outputs.
 
@@ -41,14 +40,14 @@ Wave Relay should:
 - Open and play a single WAV-family file.
 - Open and play a multi-mono folder as one sample-aligned source.
 - Support source files with any readable channel count.
-- Route up to 32 channels 1:1 to a selected Core Audio output device.
-- Ignore source channels above 32 in 1:1 output mode with a clear visible warning.
-- Include all readable source channels, including channels above 32, in mono downmix mode when the reader can stream them safely.
+- Route up to 31 channels 1:1 to a selected Core Audio output device.
+- Ignore source channels above 31 in 1:1 output mode with a clear visible warning.
+- Include all readable source channels, including channels above 31, in mono downmix mode when the reader can stream them safely.
 - Play to any Core Audio output device.
 - Support local monitor playback through mono downmix.
-- Support Sonic Sphere style output through a 32-channel logical surface.
-- Always show the 32-channel meter.
-- Always show the mono downmix meter.
+- Support Sonic Sphere style output through a 31-channel logical surface.
+- Always show the 31-channel source meter.
+- Always show the mono monitor meter.
 - Provide global volume adjustment with clear bit-perfect status.
 - Keep the interface simple, inspectable, and hard to misuse.
 - Stream large files without loading them entirely into memory.
@@ -77,12 +76,12 @@ Required basic features:
 - Play, pause, stop, and seek.
 - Select any Core Audio output device.
 - Select output mode: 1:1 discrete or mono downmix.
-- Support the canonical 32-channel logical surface.
-- Route at most 32 channels to hardware in 1:1 mode.
-- Ignore channels above 32 in 1:1 mode and show the ignored count.
+- Support the canonical 31-channel logical surface.
+- Route at most 31 channels to hardware in 1:1 mode.
+- Ignore channels above 31 in 1:1 mode and show the ignored count.
 - Include all readable channels in mono downmix mode when safe.
-- Always show a 32-channel meter.
-- Always show a mono downmix meter.
+- Always show a 31-channel source meter.
+- Always show a mono monitor meter.
 - Show basic file metadata.
 - Show an album art placeholder.
 - Read basic sidecar metadata when present.
@@ -139,19 +138,18 @@ Out of scope:
 
 ## 6. Canonical Channel Surface
 
-Wave Relay always uses a 32-channel logical meter surface.
+Wave Relay always uses a 31-channel logical meter surface.
 
 Canonical labels:
 
 - CH001 through CH030: full-range speaker channels.
-- CH031: LFE 1.
-- CH032: LFE 2.
+- CH031: LFE.
 
 For generic sources, labels may simply be channel numbers unless metadata or sidecar information provides better names.
 
-For Sonic Sphere content, sidecar metadata may label the first 30 channels as speaker channels and channels 31 and 32 as LFE channels. If a Sonic Sphere source provides only one LFE channel, the second LFE meter remains visible and silent unless the source, sidecar, or future LFE-generation mode explicitly provides it.
+For Sonic Sphere content, sidecar metadata may label the first 30 channels as speaker channels and channel 31 as LFE. If a Sonic Sphere source does not provide channel 31, the LFE meter remains visible and silent unless a future explicit LFE-generation mode provides it.
 
-The 32-channel meter is always visible even when:
+The 31-channel source meter is always visible even when:
 
 - The selected output device is mono.
 - The selected output device is stereo.
@@ -161,7 +159,7 @@ The 32-channel meter is always visible even when:
 - The selected output mode is mono downmix.
 - The selected output mode is 1:1 discrete.
 
-The mono downmix meter is also always visible. It shows what the mono monitor path would produce from all readable source channels, including channels above 32 when those channels are readable.
+The mono monitor meter is also always visible. It shows what the mono monitor path would produce from all readable source channels, including channels above 31 when those channels are readable.
 
 ## 7. Source Support
 
@@ -176,9 +174,9 @@ Required behavior:
 - Read the duration or sample count when available.
 - Read bit depth or decoded format when available.
 - Read embedded track names, bEXT, and iXML where available and supported.
-- In 1:1 mode, map source channels 1 through 32 to output channels 1 through 32.
-- In 1:1 mode, ignore source channels 33 and above.
-- In mono downmix mode, include all readable source channels, including channels above 32.
+- In 1:1 mode, map source channels 1 through 31 to output channels 1 through 31.
+- In 1:1 mode, ignore source channels 32 and above.
+- In mono downmix mode, include all readable source channels, including channels above 31.
 - Show source channel count, active 1:1 width, ignored channel count, and mono downmix inclusion count.
 
 ### 7.2 Multi-mono folders
@@ -196,8 +194,8 @@ Required behavior:
 - Require every active file to have the same bit depth or decoded format category.
 - Require every active file to have the same sample count for 1:1 playback.
 - Do not permit mixed bit depths in generic multi-mono folders.
-- In 1:1 mode, use at most the first 32 resolved files.
-- In 1:1 mode, ignore files above 32 with a clear warning.
+- In 1:1 mode, use at most the first 31 resolved files.
+- In 1:1 mode, ignore files above 31 with a clear warning.
 - In mono downmix mode, include all readable resolved mono files when safe.
 
 ### 7.3 Sonic Sphere compatible folders
@@ -207,7 +205,7 @@ Wave Relay should recognize Sonic Sphere style folders when obvious metadata or 
 Recognition hints may include:
 
 - Manifest or sidecar metadata.
-- Channel labels such as CH001 through CH032.
+- Channel labels such as CH001 through CH031.
 - Speaker labels such as fey-001 through fey-030.
 - LFE labels.
 - Dante map or routing hints.
@@ -225,8 +223,8 @@ Behavior:
 
 - Source channel 1 goes to output 1.
 - Source channel 2 goes to output 2.
-- Continue through source channel 32 to output 32.
-- Channels above 32 are ignored.
+- Continue through source channel 31 to output 31.
+- Channels above 31 are ignored.
 - Unused device outputs above the active width are silent.
 - If the selected device has fewer outputs than the active width, block playback with a clear error.
 - Show a warning when any source channels are ignored.
@@ -243,7 +241,7 @@ Mono downmix mode is for local monitoring and quick inspection.
 Behavior:
 
 - Downmix all readable source channels to one mono signal when safe.
-- Include readable source channels above 32.
+- Include readable source channels above 31.
 - Output the mono signal to device output channel 1 by default.
 - Do not create stereo downmix.
 - Do not create panned stereo.
@@ -253,22 +251,20 @@ Behavior:
 
 Downmix calculation should be simple, bounded, deterministic, and prepared so it does not allocate in the callback.
 
-### 8.3 Sonic Sphere 32-Channel Logical Profile
+### 8.3 Sonic Sphere 31-Channel Logical Profile
 
-The Sonic Sphere profile uses Wave Relay's canonical 32-channel surface.
+The Sonic Sphere profile uses Wave Relay's canonical 31-channel surface.
 
 Behavior:
 
 - CH001 through CH030 are full-range speaker channels.
-- CH031 is LFE 1.
-- CH032 is LFE 2.
+- CH031 is LFE.
 - Output channel 1 receives CH001.
 - Output channel 30 receives CH030.
-- Output channel 31 receives LFE 1.
-- Output channel 32 receives LFE 2.
-- If the source provides only 31 channels, CH032 remains silent unless future explicit LFE generation is enabled.
+- Output channel 31 receives LFE.
+- If the source provides only 30 channels, the LFE slot remains silent unless future explicit LFE generation is enabled.
 - If the source provides fewer than the required production channels, production playback is blocked unless the user selects mono downmix or an inspection mode.
-- If the output device exposes fewer than 32 channels, production 32-channel playback is blocked.
+- If the output device exposes fewer than 31 channels, production 31-channel playback is blocked.
 
 Dante Virtual Soundcard or another Dante/Core Audio device is the expected production target, but Wave Relay must still work with any Core Audio device that exposes enough outputs.
 
@@ -276,34 +272,33 @@ Dante Virtual Soundcard or another Dante/Core Audio device is the expected produ
 
 The UI must always show two meters:
 
-1. The canonical 32-channel meter.
-2. The mono downmix meter.
+1. The canonical 31-channel source meter.
+2. The Mono Monitor Out meter.
 
 These meters must be present regardless of output device and output mode.
 
-### 9.1 32-channel meter
+### 9.1 31-channel source meter
 
-The 32-channel meter shows the canonical channel surface.
+The 31-channel source meter shows the canonical channel surface.
 
 Required behavior:
 
-- Always show all 32 meter slots.
+- Always show all 31 source meter slots.
 - Label CH001 through CH030 as speaker channels when Sonic Sphere mode or sidecar metadata is available.
-- Label CH031 as LFE 1.
-- Label CH032 as LFE 2.
+- Label CH031 as LFE.
 - For generic files, show channel numbers and any available track names.
 - If a channel is silent or unavailable, show it as inactive or silent, not hidden.
-- If source channels above 32 exist, show ignored count separately.
+- If source channels above 31 exist, show ignored count separately.
 
-### 9.2 Mono downmix meter
+### 9.2 Mono Monitor Out meter
 
-The mono downmix meter shows the mono monitor signal.
+The Mono Monitor Out meter shows the mono monitor signal.
 
 Required behavior:
 
 - Always visible.
 - Shows level for the mono signal derived from all readable source channels.
-- Includes readable channels above 32 when possible.
+- Includes readable channels above 31 when possible.
 - Reflects the same gain and downmix logic used by the actual mono monitor path.
 - Remains visible even during 1:1 Dante or Sonic Sphere playback.
 
@@ -312,13 +307,15 @@ Required behavior:
 Basic release metering should include:
 
 - Peak level.
+- RMS level when implemented through approved JUCE meter ballistics.
 - Clip indicator.
 - Silence indicator where practical.
 - Non-finite sample counter in diagnostics.
 
+Meter accuracy must be verified through a data-driven test path, not by looking at moving bars alone. The project should keep deterministic fixtures with known per-channel RMS, peak, clip count, non-finite count, and silence/activity expectations, and compare published meter snapshots plus UI display-model output against those expected values with documented tolerances.
+
 Future metering may add:
 
-- RMS.
 - VU ballistics.
 - PPM ballistics.
 - Hold/decay.
@@ -398,21 +395,21 @@ The callback must not create, destroy, reset, resize, ratio-change, or reconfigu
 
 For 1:1 discrete output:
 
-- Use only the first 32 source channels for the active 1:1 program bus.
-- Source channels above 32 are ignored in the 1:1 program bus.
-- If SRC is active, preserve channel order exactly through conversion: source channel 1 to output 1 through source channel 32 to output 32.
+- Use only the first 31 source channels for the active 1:1 program bus.
+- Source channels above 31 are ignored in the 1:1 program bus.
+- If SRC is active, preserve channel order exactly through conversion: source channel 1 to output 1 through source channel 31 to output 31.
 - SRC must not introduce hidden gain, normalization, remapping, or bass management.
 
 For mono downmix output:
 
-- Mono downmix includes all readable source channels, including channels above 32 when safe.
+- Mono downmix includes all readable source channels, including channels above 31 when safe.
 - Preferred future managed pipeline: downmix at source rate first, then apply JUCE SRC to the single mono monitor bus if needed.
 - This avoids wasting CPU on per-channel SRC for channels that will only feed the mono monitor.
 
 For always-visible meters:
 
-- The 32-channel meter represents the canonical 32-channel program bus.
-- The mono meter represents the mono monitor bus.
+- The 31-channel source meter represents the canonical source surface: CH001-CH030 plus LFE.
+- The Mono Monitor Out meter represents the mono monitor bus.
 - If SRC is active, the basic release should show playback-output levels after the active playback path, including volume and SRC where applicable.
 - Future diagnostics may add separate pre-SRC/source meters, but they are not required in the basic release.
 
@@ -601,7 +598,7 @@ Important device rules:
 
 - Do not assume the system default output is usable.
 - Do not trust layout names alone for high channel counts.
-- For 30, 31, and 32-channel use, verify actual Core Audio stream configuration.
+- For 30- and 31-channel use, verify actual Core Audio stream configuration.
 - Device disappearance during playback must pause or stop safely and output silence.
 - Device reappearance may allow resume only after compatibility is rechecked.
 
@@ -615,15 +612,15 @@ Minimum acceptable Dante test gate:
    - Dante Virtual Soundcard is running.
    - DVS is visible to macOS/Core Audio.
    - DVS is visible to Wave Relay as an output device.
-   - Wave Relay verifies at least 32 output channels through the correct Core Audio stream configuration path.
+   - Wave Relay verifies at least 31 output channels through the correct Core Audio stream configuration path.
 
 2. Network gate.
    - Dante uses a wired Ethernet interface.
    - Wi-Fi is not used for Dante audio.
-   - Gigabit Ethernet is preferred, and should be required for production 32-channel playback.
+   - Gigabit Ethernet is preferred, and should be required for production 31-channel playback.
 
 3. DVS format gate.
-   - DVS is configured for at least 32 x 32 channels.
+   - DVS is configured for at least 31 x 31 channels.
    - For production Sonic Sphere use, DVS is configured at 48 kHz.
    - Bit depth is configured to the production target, normally 24-bit.
    - Sample-rate pull-up/down is off unless the whole Dante system intentionally uses it.
@@ -634,13 +631,13 @@ Minimum acceptable Dante test gate:
    - DVS and receiver are in the same clock domain.
    - Clock status is synced, not red.
    - Device is not muted due to clock loss.
-   - Subscriptions from DVS transmit channels 1 through 32 to receiver channels 1 through 32 are present and healthy.
+   - Subscriptions from DVS transmit channels 1 through 31 to receiver channels 1 through 31 are present and healthy.
    - The Dante routing state is exported or documented.
 
 5. Wave Relay signal gate.
-   - Wave Relay plays a deterministic 32-channel test asset or channel-walk signal.
-   - The 32-channel meter shows only the active test channel at each step.
-   - The mono downmix meter responds as expected.
+   - Wave Relay plays a deterministic 31-channel test asset or channel-walk signal.
+   - The 31-channel source meter shows only the active test channel at each step.
+   - The Mono Monitor Out meter responds as expected.
    - No underruns are counted during the test.
    - Volume is at the intended production setting.
    - Bit-perfect status is clear.
@@ -648,12 +645,11 @@ Minimum acceptable Dante test gate:
 6. Physical output proof gate.
    - A human or capture system verifies that channel 1 reaches speaker/output 1.
    - Continue sequentially through channel 30.
-   - Verify LFE 1 on channel 31.
-   - Verify LFE 2 on channel 32, or document that the target system does not use the second LFE.
+   - Verify LFE on channel 31.
    - Do not treat app meters, DVS visibility, or Dante subscriptions alone as physical speaker proof.
 
 7. Soak gate.
-   - Play 32-channel material or a deterministic loop for at least 30 minutes at the intended production buffer size.
+   - Play 31-channel material or a deterministic loop for at least 30 minutes at the intended production buffer size.
    - No dropouts.
    - No device disconnects.
    - No clock warnings.
@@ -664,7 +660,7 @@ Minimum acceptable Dante test gate:
 Pass labels:
 
 - Local-ready: passes Core Audio local monitor tests.
-- Multichannel-ready: passes local 32-channel virtual-device tests, such as BlackHole 32 or 64 channels.
+- Multichannel-ready: passes local 31-channel virtual-device tests, such as a 32- or 64-channel BlackHole device with at least 31 usable outputs.
 - Dante-ready: passes DVS and Dante Controller gates.
 - Speaker-proven: passes physical channel walk or capture proof at the actual Sonic Sphere system.
 
@@ -720,8 +716,8 @@ Always show:
 - Remaining time.
 - Validation status.
 - Warning banner.
-- 32-channel meter.
-- Mono downmix meter.
+- 31-channel source meter.
+- Mono Monitor Out meter.
 - Basic metadata panel.
 - Album art placeholder.
 
@@ -765,8 +761,8 @@ The audio callback may:
 
 - Pull from prepared readers, transports, JUCE source/resampler paths, or device-rate buffers that have been audited for callback safety.
 - Copy bounded audio blocks.
-- Map up to 32 channels by index.
-- Ignore source channels above 32 in 1:1 mode.
+- Map up to 31 channels by index.
+- Ignore source channels above 31 in 1:1 mode.
 - Compute bounded mono downmix when it is part of the approved callback path, or consume a prepared mono bus when managed SRC is active.
 - Apply smoothed master volume.
 - Compute bounded peak and clip stats.
@@ -895,8 +891,8 @@ Create or collect:
 - Stereo WAV.
 - 8-channel WAV.
 - 31-channel WAV.
-- 32-channel WAV.
-- More-than-32-channel WAV if reader support allows.
+- 31-channel WAV.
+- More-than-31-channel WAV if reader support allows.
 - 44.1 kHz WAV for sample-rate mismatch indicator tests.
 - 96 kHz WAV for sample-rate mismatch indicator tests.
 - Same source rendered at 44.1 kHz and 48 kHz for future managed JUCE SRC comparison tests.
@@ -904,8 +900,7 @@ Create or collect:
 - Multi-mono folder with 2 files.
 - Multi-mono folder with 30 files.
 - Multi-mono folder with 31 files.
-- Multi-mono folder with 32 files.
-- Multi-mono folder with more than 32 files.
+- Multi-mono folder with more than 31 files.
 - Multi-mono folder with mismatched sample rates.
 - Multi-mono folder with mismatched bit depths.
 - Multi-mono folder with mismatched sample counts.
@@ -925,15 +920,15 @@ Automated tests should verify:
 
 - Channel-count detection.
 - Output-device channel-count gating.
-- 1:1 mapping through 32 channels.
-- Ignored channel behavior above 32.
+- 1:1 mapping through 31 channels.
+- Ignored channel behavior above 31.
 - Mono downmix includes all readable source channels.
 - Mixed bit depths in multi-mono folders are rejected.
 - Mismatched sample rates in multi-mono folders are rejected unless a future managed SRC/import path explicitly supports them.
 - Mismatched sample counts are rejected for 1:1 playback.
 - Ambiguous ordering requires confirmation or rejection.
-- 32-channel meter always has 32 slots.
-- Mono meter is always present.
+- 31-channel source meter always has 31 source slots.
+- Mono Monitor Out meter is always present.
 - Sidecar metadata is read-only.
 - YAML, JSON, and XML sidecars parse off the audio thread.
 - Album art placeholder appears when art is missing.
@@ -955,9 +950,9 @@ Manual tests should include:
 - Built-in Mac output in mono downmix.
 - Headphones or stereo device in mono downmix.
 - A small USB interface.
-- BlackHole 32-channel or 64-channel local test.
+- BlackHole 32-channel or 64-channel local test with at least 31 usable outputs.
 - Dante Virtual Soundcard visibility test.
-- Dante Virtual Soundcard 32-channel output test.
+- Dante Virtual Soundcard 31-channel output test.
 - Full Dante Controller routing test.
 - Sonic Sphere physical channel-walk test when hardware is available.
 
@@ -968,14 +963,14 @@ Wave Relay is acceptable for the basic release when:
 - A mono WAV plays through built-in output.
 - A stereo WAV plays through mono downmix.
 - A multichannel WAV plays through mono downmix.
-- A 32-channel WAV plays 1:1 to a 32+ channel Core Audio device.
-- A source wider than 32 channels ignores channels above 32 in 1:1 mode and shows the ignored count.
-- A source wider than 32 channels contributes all readable channels to the mono downmix when safe.
-- A 32-file multi-mono folder plays 1:1 to a 32+ channel Core Audio device.
+- A 31-channel WAV plays 1:1 to a 31+ channel Core Audio device.
+- A source wider than 31 channels ignores channels above 31 in 1:1 mode and shows the ignored count.
+- A source wider than 31 channels contributes all readable channels to the mono downmix when safe.
+- A 31-file multi-mono folder plays 1:1 to a 31+ channel Core Audio device.
 - Multi-mono folders with mixed bit depths are rejected.
 - Multi-mono folders with mismatched sample counts are rejected for 1:1 playback.
-- The 32-channel meter is always visible.
-- The mono downmix meter is always visible.
+- The 31-channel source meter is always visible.
+- The Mono Monitor Out meter is always visible.
 - The app can select any Core Audio output device.
 - Device channel count is visible.
 - Insufficient output channels block 1:1 playback.
@@ -1022,10 +1017,10 @@ Future features:
 
 Future features:
 
-- Built-in 32-channel walk generator.
-- Channel walk should cover CH001 through CH030, LFE 1, and LFE 2.
+- Built-in 31-channel walk generator.
+- Channel walk should cover CH001 through CH030 and LFE.
 - Channel walk should produce an obvious signal on only one channel at a time.
-- Channel walk should update the 32-channel meter and mono meter.
+- Channel walk should update the 31-channel source meter and Mono Monitor Out meter.
 - Channel walk should be usable for Dante routing verification and physical speaker proof.
 - Exportable Dante test result summary.
 
@@ -1078,7 +1073,7 @@ Future features:
 - Explicit live LFE generation when source content lacks LFE.
 - LFE generation must be opt-in and visibly labeled.
 - LFE generation must not be hidden production bass management.
-- Generated LFE can feed LFE 1, LFE 2, or both depending on mode.
+- Generated LFE can feed the LFE source slot when no source LFE track exists.
 - Ability to save generated LFE as separate mono WAV files.
 - Generated LFE export is limited to mono WAV at the source sample rate and source duration.
 - All analysis, filtering setup, and export file writing must happen outside the audio callback.
@@ -1104,14 +1099,14 @@ Recommended implementation order:
 2. Add Core Audio device selection.
 3. Add single WAV playback.
 4. Add mono downmix playback.
-5. Add the always-visible 32-channel meter and mono meter.
+5. Add the always-visible 31-channel source meter and Mono Monitor Out meter.
 6. Add global volume and bit-perfect status.
 7. Add source/device sample-rate mismatch detection and SRC / not-bit-perfect indicator UI.
 8. Add multi-mono folder playback.
-9. Add 1:1 32-channel output.
+9. Add 1:1 31-channel output.
 10. Add basic sidecar reading for YAML, JSON, and XML.
 11. Add album art placeholder and path-based artwork display.
-12. Add Sonic Sphere labels for 30 full-range channels plus 2 LFE channels.
+12. Add Sonic Sphere labels for 30 full-range channels plus one LFE channel.
 13. Add BlackHole 32 or 64-channel local test gate.
 14. Add Dante Virtual Soundcard test gate.
 15. Add managed JUCE SRC compatibility playback only after native-rate playback is stable.
@@ -1122,12 +1117,12 @@ Recommended implementation order:
 Resolved decisions:
 
 - The app is called Wave Relay.
-- The canonical meter surface is always 32 channels.
-- The canonical surface is 30 full-range speaker channels plus 2 LFE channels.
-- The 32-channel meter is always visible.
-- The mono downmix meter is always visible.
+- The canonical meter surface is always 31 source channels.
+- The canonical surface is 30 full-range speaker channels plus one LFE channel.
+- The 31-channel source meter is always visible.
+- The Mono Monitor Out meter is always visible.
 - Both meters are visible regardless of selected output device.
-- Mono downmix includes all readable source channels, including channels above 32.
+- Mono downmix includes all readable source channels, including channels above 31.
 - Local monitor downmix is mono only.
 - Generic multi-mono folders may not mix bit depths.
 - Use JUCE readers first.
@@ -1145,7 +1140,7 @@ Resolved decisions:
 - Sidecar metadata is read-only.
 - Album art is referenced by path, not embedded.
 - Validation report export should be CSV first.
-- A built-in 32-channel walk generator belongs on the roadmap.
+- A built-in 31-channel walk generator belongs on the roadmap.
 - Local web UI belongs on the roadmap.
 - Future telemetry may publish metadata and meters to other apps, but not from the audio callback.
 - Generated LFE export is limited to mono WAV at source sample rate and duration.

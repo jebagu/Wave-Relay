@@ -19,12 +19,12 @@ wave_relay::ui::SourceValidationResult validSource()
     source.status = wave_relay::ui::SourceValidationStatus::valid;
     source.kind = wave_relay::ui::SourceKind::singleFile;
     source.sourceChannels = 33;
-    source.routedOneToOneChannels = 32;
-    source.ignoredOneToOneChannels = 1;
+    source.routedOneToOneChannels = 31;
+    source.ignoredOneToOneChannels = 2;
     source.sampleFrames = 96000;
     source.sampleRate = 48000.0;
     source.bitsPerSample = 24;
-    source.warnings.push_back ("1:1 mode will ignore source channels above CH032.");
+    source.warnings.push_back ("1:1 mode will ignore source channels above CH031.");
     return source;
 }
 
@@ -34,7 +34,7 @@ wave_relay::ui::DeviceStatusInput deviceStatus()
     device.currentDeviceName = "Dante Virtual Soundcard";
     device.currentDeviceType = "CoreAudio";
     device.availableOutputChannels = 64;
-    device.activeOutputChannels = 32;
+    device.activeOutputChannels = 31;
     device.sampleRate = 48000.0;
     device.bufferSizeSamples = 512;
     device.availableOutputDeviceNames = { "Built-in Output", "Dante Virtual Soundcard" };
@@ -81,7 +81,7 @@ int main()
     ok = expect (csv.find ("non-realtime snapshot") != std::string::npos, "CSV should label snapshot source") && ok;
     ok = expect (csv.find ("\"/tmp/Wave Relay/source, \"\"quoted\"\".wav\"") != std::string::npos,
                  "CSV should escape commas and quotes") && ok;
-    ok = expect (csv.find (",33,32,1,33,48000.000000,24,96000,2.000000,") != std::string::npos,
+    ok = expect (csv.find (",33,31,2,33,48000.000000,24,96000,2.000000,") != std::string::npos,
                  "CSV should include source/channel/rate/duration fields") && ok;
     ok = expect (csv.find ("invalid") != std::string::npos, "CSV should include sidecar status") && ok;
     ok = expect (csv.find ("Dante Virtual Soundcard") != std::string::npos, "CSV should include output device") && ok;

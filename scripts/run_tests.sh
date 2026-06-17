@@ -42,6 +42,8 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -DDEBUG=1 \
   -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_dsp=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 \
   -DJUCE_MODULE_AVAILABLE_juce_core=1 \
   -I "$ROOT/JuceLibraryCode" \
   -I "$JUCE_MODULE_DIR" \
@@ -51,8 +53,13 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   "$ROOT/JuceLibraryCode/include_juce_core.mm" \
   "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
   "$ROOT/JuceLibraryCode/include_juce_audio_basics.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_dsp.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_audio_formats.mm" \
   -framework AppKit \
   -framework Foundation \
+  -framework AudioToolbox \
+  -framework CoreAudio \
+  -framework CoreMIDI \
   -framework Accelerate \
   -framework Security \
   -framework IOKit \
@@ -63,6 +70,8 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -DDEBUG=1 \
   -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_dsp=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 \
   -DJUCE_MODULE_AVAILABLE_juce_core=1 \
   -I "$ROOT/JuceLibraryCode" \
   -I "$JUCE_MODULE_DIR" \
@@ -72,8 +81,13 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   "$ROOT/JuceLibraryCode/include_juce_core.mm" \
   "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
   "$ROOT/JuceLibraryCode/include_juce_audio_basics.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_dsp.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_audio_formats.mm" \
   -framework AppKit \
   -framework Foundation \
+  -framework AudioToolbox \
+  -framework CoreAudio \
+  -framework CoreMIDI \
   -framework Accelerate \
   -framework Security \
   -framework IOKit \
@@ -84,6 +98,8 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -DDEBUG=1 \
   -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_dsp=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 \
   -DJUCE_MODULE_AVAILABLE_juce_core=1 \
   -I "$ROOT/JuceLibraryCode" \
   -I "$JUCE_MODULE_DIR" \
@@ -93,8 +109,13 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   "$ROOT/JuceLibraryCode/include_juce_core.mm" \
   "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
   "$ROOT/JuceLibraryCode/include_juce_audio_basics.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_dsp.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_audio_formats.mm" \
   -framework AppKit \
   -framework Foundation \
+  -framework AudioToolbox \
+  -framework CoreAudio \
+  -framework CoreMIDI \
   -framework Accelerate \
   -framework Security \
   -framework IOKit \
@@ -105,6 +126,8 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -DDEBUG=1 \
   -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_dsp=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 \
   -DJUCE_MODULE_AVAILABLE_juce_core=1 \
   -I "$ROOT/JuceLibraryCode" \
   -I "$JUCE_MODULE_DIR" \
@@ -114,8 +137,13 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   "$ROOT/JuceLibraryCode/include_juce_core.mm" \
   "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
   "$ROOT/JuceLibraryCode/include_juce_audio_basics.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_dsp.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_audio_formats.mm" \
   -framework AppKit \
   -framework Foundation \
+  -framework AudioToolbox \
+  -framework CoreAudio \
+  -framework CoreMIDI \
   -framework Accelerate \
   -framework Security \
   -framework IOKit \
@@ -126,6 +154,8 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -DDEBUG=1 \
   -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_dsp=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 \
   -DJUCE_MODULE_AVAILABLE_juce_core=1 \
   -I "$ROOT/JuceLibraryCode" \
   -I "$JUCE_MODULE_DIR" \
@@ -135,8 +165,13 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   "$ROOT/JuceLibraryCode/include_juce_core.mm" \
   "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
   "$ROOT/JuceLibraryCode/include_juce_audio_basics.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_dsp.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_audio_formats.mm" \
   -framework AppKit \
   -framework Foundation \
+  -framework AudioToolbox \
+  -framework CoreAudio \
+  -framework CoreMIDI \
   -framework Accelerate \
   -framework Security \
   -framework IOKit \
@@ -147,6 +182,8 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -DDEBUG=1 \
   -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_dsp=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 \
   -DJUCE_MODULE_AVAILABLE_juce_core=1 \
   -I "$ROOT/JuceLibraryCode" \
   -I "$JUCE_MODULE_DIR" \
@@ -156,8 +193,13 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   "$ROOT/JuceLibraryCode/include_juce_core.mm" \
   "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
   "$ROOT/JuceLibraryCode/include_juce_audio_basics.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_dsp.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_audio_formats.mm" \
   -framework AppKit \
   -framework Foundation \
+  -framework AudioToolbox \
+  -framework CoreAudio \
+  -framework CoreMIDI \
   -framework Accelerate \
   -framework Security \
   -framework IOKit \
@@ -225,6 +267,7 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -DDEBUG=1 \
   -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_dsp=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 \
   -DJUCE_MODULE_AVAILABLE_juce_core=1 \
   -I "$ROOT/JuceLibraryCode" \
@@ -239,6 +282,7 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   "$ROOT/JuceLibraryCode/include_juce_core.mm" \
   "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
   "$ROOT/JuceLibraryCode/include_juce_audio_basics.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_dsp.mm" \
   "$ROOT/JuceLibraryCode/include_juce_audio_formats.mm" \
   -framework AppKit \
   -framework Foundation \
@@ -255,6 +299,8 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   -DDEBUG=1 \
   -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 \
   -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_dsp=1 \
+  -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1 \
   -DJUCE_MODULE_AVAILABLE_juce_core=1 \
   -I "$ROOT/JuceLibraryCode" \
   -I "$JUCE_MODULE_DIR" \
@@ -263,8 +309,13 @@ xcrun clang++ -std=c++17 -Wall -Wextra -Werror \
   "$ROOT/JuceLibraryCode/include_juce_core.mm" \
   "$ROOT/JuceLibraryCode/include_juce_core_CompilationTime.cpp" \
   "$ROOT/JuceLibraryCode/include_juce_audio_basics.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_dsp.mm" \
+  "$ROOT/JuceLibraryCode/include_juce_audio_formats.mm" \
   -framework AppKit \
   -framework Foundation \
+  -framework AudioToolbox \
+  -framework CoreAudio \
+  -framework CoreMIDI \
   -framework Accelerate \
   -framework Security \
   -framework IOKit \

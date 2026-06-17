@@ -14,7 +14,7 @@ namespace wave_relay::ui
 {
 namespace
 {
-constexpr int maxOneToOneChannels = 32;
+constexpr int maxOneToOneChannels = 31;
 
 std::unique_ptr<juce::AudioFormatManager> createFormatManager()
 {
@@ -247,7 +247,7 @@ PreparedPlaybackState preparePlaybackState (const SourceValidationResult& valida
     state.warnings = validation.warnings;
 
     if (state.ignoredOneToOneChannels > 0 && state.warnings.empty())
-        state.warnings.push_back ("1:1 mode will ignore source channels above CH032.");
+        state.warnings.push_back ("1:1 mode will ignore source channels above CH031.");
 
     return state;
 }

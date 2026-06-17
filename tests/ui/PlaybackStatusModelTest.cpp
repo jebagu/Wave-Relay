@@ -24,9 +24,9 @@ int main()
         input.hasOutputDevice = true;
         input.outputMode = wave_relay::rt::PlaybackOutputMode::oneToOne;
         input.masterGain = 1.0f;
-        input.sourceChannels = 32;
-        input.routedChannels = 32;
-        input.activeOutputChannels = 32;
+        input.sourceChannels = 31;
+        input.routedChannels = 31;
+        input.activeOutputChannels = 31;
         input.sourceSampleRate = 48000.0;
         input.deviceSampleRate = 48000.0;
 
@@ -34,7 +34,7 @@ int main()
         ok = expect (wave_relay::ui::evaluatePlaybackGraphPolicy (input) == wave_relay::ui::PlaybackGraphState::ReadyStopped,
                      "native 1:1 source should be graph-ready when stopped") && ok;
         ok = expect (summary.bitPerfect, "unity 1:1 native-rate playback should be bit-perfect") && ok;
-        ok = expect (summary.audibleOneToOneChannels == 32, "full-width 1:1 should report all channels audible") && ok;
+        ok = expect (summary.audibleOneToOneChannels == 31, "full-width 1:1 should report all channels audible") && ok;
         ok = expect (summary.fullWidthOneToOneAvailable, "full-width 1:1 should report full output width") && ok;
         ok = expect (! summary.notBitPerfect, "bit-perfect summary should not also be not-bit-perfect") && ok;
         ok = expect (summary.warnings.empty(), "bit-perfect summary should not carry warnings") && ok;
@@ -46,9 +46,9 @@ int main()
         input.hasOutputDevice = true;
         input.outputMode = wave_relay::rt::PlaybackOutputMode::oneToOne;
         input.masterGain = 0.5f;
-        input.sourceChannels = 32;
-        input.routedChannels = 32;
-        input.activeOutputChannels = 32;
+        input.sourceChannels = 31;
+        input.routedChannels = 31;
+        input.activeOutputChannels = 31;
         input.sourceSampleRate = 48000.0;
         input.deviceSampleRate = 48000.0;
 
@@ -64,7 +64,7 @@ int main()
         input.hasOutputDevice = true;
         input.outputMode = wave_relay::rt::PlaybackOutputMode::monoDownmix;
         input.masterGain = 1.0f;
-        input.sourceChannels = 32;
+        input.sourceChannels = 31;
         input.routedChannels = 1;
         input.activeOutputChannels = 2;
         input.sourceSampleRate = 48000.0;
@@ -83,8 +83,8 @@ int main()
         input.hasOutputDevice = true;
         input.outputMode = wave_relay::rt::PlaybackOutputMode::oneToOne;
         input.masterGain = 1.0f;
-        input.sourceChannels = 32;
-        input.routedChannels = 32;
+        input.sourceChannels = 31;
+        input.routedChannels = 31;
         input.activeOutputChannels = 2;
         input.sourceSampleRate = 48000.0;
         input.deviceSampleRate = 48000.0;
@@ -92,13 +92,13 @@ int main()
         const auto summary = wave_relay::ui::summarizePlaybackStatus (input);
         ok = expect (wave_relay::ui::evaluatePlaybackGraphPolicy (input) == wave_relay::ui::PlaybackGraphState::ReadyStopped,
                      "partial 1:1 output should be playable when at least one output is active") && ok;
-        ok = expect (! summary.bitPerfect, "32-channel 1:1 on 2 active outputs should not be bit-perfect") && ok;
+        ok = expect (! summary.bitPerfect, "31-channel 1:1 on 2 active outputs should not be bit-perfect") && ok;
         ok = expect (summary.outputCapacitySufficient, "partial 1:1 output should be considered playable") && ok;
         ok = expect (summary.audibleOneToOneChannels == 2, "partial 1:1 should report two audible channels") && ok;
         ok = expect (! summary.fullWidthOneToOneAvailable, "partial 1:1 should not report full output width") && ok;
         ok = expect (summary.headline == "1:1 partial output - not bit-perfect", "partial 1:1 output should explain status") && ok;
         ok = expect (summary.detail.find ("CH001-CH002") != std::string::npos, "partial 1:1 output should name the audible channel range") && ok;
-        ok = expect (summary.detail.find ("30 routed source channel(s)") != std::string::npos, "partial 1:1 output should name inaudible channel count") && ok;
+        ok = expect (summary.detail.find ("29 routed source channel(s)") != std::string::npos, "partial 1:1 output should name inaudible channel count") && ok;
     }
 
     {
@@ -107,9 +107,9 @@ int main()
         input.hasOutputDevice = true;
         input.outputMode = wave_relay::rt::PlaybackOutputMode::oneToOne;
         input.masterGain = 1.0f;
-        input.sourceChannels = 32;
-        input.routedChannels = 32;
-        input.activeOutputChannels = 32;
+        input.sourceChannels = 31;
+        input.routedChannels = 31;
+        input.activeOutputChannels = 31;
         input.sourceSampleRate = 44100.0;
         input.deviceSampleRate = 48000.0;
         input.srcAvailable = true;
@@ -128,9 +128,9 @@ int main()
         input.hasOutputDevice = true;
         input.outputMode = wave_relay::rt::PlaybackOutputMode::oneToOne;
         input.masterGain = 1.0f;
-        input.sourceChannels = 32;
-        input.routedChannels = 32;
-        input.activeOutputChannels = 32;
+        input.sourceChannels = 31;
+        input.routedChannels = 31;
+        input.activeOutputChannels = 31;
         input.sourceSampleRate = 44100.0;
         input.deviceSampleRate = 48000.0;
         input.srcAvailable = false;

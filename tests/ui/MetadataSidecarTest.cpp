@@ -148,7 +148,7 @@ int main (int argc, char** argv)
         const auto after = wave_relay::ui::preparePlaybackState (source);
 
         ok = expect (sidecar.isValid(), "routing non-mutation proof needs valid sidecar") && ok;
-        ok = expect (before.routedOneToOneChannels == 32, "before sidecar, 33-channel source should route 32 channels") && ok;
+        ok = expect (before.routedOneToOneChannels == 31, "before sidecar, 33-channel source should route 31 channels") && ok;
         ok = expect (after.routedOneToOneChannels == before.routedOneToOneChannels,
                      "sidecar parsing should not alter routed 1:1 channel count") && ok;
         ok = expect (after.ignoredOneToOneChannels == before.ignoredOneToOneChannels,

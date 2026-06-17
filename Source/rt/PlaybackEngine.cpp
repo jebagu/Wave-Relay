@@ -40,7 +40,7 @@ void PlaybackEngine::prepare (int samplesPerBlockExpected, double sampleRate)
     sourceScratch.clear();
     masterGain.reset (preparedSampleRate > 0.0 ? preparedSampleRate : 48000.0, masterGainRampSeconds);
     masterGain.setCurrentAndTargetValue (masterGainTarget.load (std::memory_order_relaxed));
-    meterHandoff.reset();
+    meterHandoff.prepare (scratchSamples, preparedSampleRate);
 }
 
 void PlaybackEngine::release()
@@ -184,13 +184,6 @@ void PlaybackEngine::renderOneToOne (float* const* outputChannels,
         return;
     }
 
-    if (! outputCapacityIsSufficient (numOutputChannels))
-    {
-        callbackStatus.store (OneToOnePlaybackStatus::blockedInsufficientOutputs, std::memory_order_relaxed);
-        meterHandoff.publishSilence();
-        return;
-    }
-
     if (numSamples > sourceScratch.getNumSamples())
     {
         callbackStatus.store (OneToOnePlaybackStatus::blockTooLarge, std::memory_order_relaxed);
@@ -214,6 +207,18 @@ void PlaybackEngine::renderOneToOne (float* const* outputChannels,
     juce::AudioSourceChannelInfo sourceInfo (&sourceScratch, 0, numSamples);
     preparedSource->getNextAudioBlock (sourceInfo);
 
+    meterHandoff.publishLatest (sourceScratch,
+                                state.sourceChannels,
+                                numSamples);
+
+    if (! outputCapacityIsSufficient (numOutputChannels))
+    {
+        preparedSource->setNextReadPosition (blockStartPosition);
+        nextReadPosition.store (blockStartPosition, std::memory_order_relaxed);
+        callbackStatus.store (OneToOnePlaybackStatus::blockedInsufficientOutputs, std::memory_order_relaxed);
+        return;
+    }
+
     renderPreparedSourceToOutputs (outputChannels, numOutputChannels, startSample, numSamples);
     applyMasterGainToRenderedOutputs (outputChannels, numOutputChannels, startSample, numSamples);
 
@@ -231,13 +236,6 @@ void PlaybackEngine::renderOneToOne (float* const* outputChannels,
     {
         callbackStatus.store (OneToOnePlaybackStatus::playing, std::memory_order_relaxed);
     }
-
-    meterHandoff.publishLatest (outputChannels,
-                                numOutputChannels,
-                                startSample,
-                                sourceScratch,
-                                state.sourceChannels,
-                                numSamples);
 }
 
 void PlaybackEngine::clearOutputs (float* const* outputChannels,

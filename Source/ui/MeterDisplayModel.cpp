@@ -2,7 +2,10 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
+#include <iomanip>
 #include <sstream>
+#include <vector>
 
 namespace wave_relay::ui
 {
@@ -17,6 +20,37 @@ std::string formatDb (float peak)
 
     return juce::String (juce::Decibels::gainToDecibels (peak), 1).toStdString();
 }
+
+int fixedSourceMeterChannelCount() noexcept
+{
+    return wave_relay::rt::MeterSnapshot::maxSourceMeterChannels;
+}
+
+std::string sourceChannelLabel (int zeroBasedChannel)
+{
+    if (zeroBasedChannel == wave_relay::rt::MeterSnapshot::maxSourceMeterChannels - 1)
+        return "LFE";
+
+    std::ostringstream output;
+    output << "CH" << std::setw (3) << std::setfill ('0') << (zeroBasedChannel + 1);
+    return output.str();
+}
+
+std::string sourceMeterRangeText()
+{
+    return "Source meters CH001-CH030 + LFE + Mono Monitor Out";
+}
+
+bool allFixedSourceRmsInactive (const wave_relay::rt::MeterSnapshot& snapshot) noexcept
+{
+    for (int channel = 0; channel < fixedSourceMeterChannelCount(); ++channel)
+    {
+        if (snapshot.sourceHasSignal[static_cast<size_t> (channel)])
+            return false;
+    }
+
+    return true;
+}
 } // namespace
 
 int recommendedMeterDisplayPollHz() noexcept
@@ -24,42 +58,157 @@ int recommendedMeterDisplayPollHz() noexcept
     return meterPollHz;
 }
 
-bool formattedMeterSnapshotShowsProgramAndMono (const std::string& text)
+int graphicalMeterRowCellCount() noexcept
 {
-    return text.find ("Program meter CH001-CH030 + LFE 1/LFE 2") != std::string::npos
-           && text.find ("Mono downmix meter:") != std::string::npos;
+    return wave_relay::rt::MeterSnapshot::maxSourceMeterChannels + 1;
 }
 
-std::string formatMeterSnapshot (const wave_relay::rt::MeterSnapshot& snapshot)
+int graphicalMeterRowCellCount (int sourceMeterChannelCount) noexcept
+{
+    juce::ignoreUnused (sourceMeterChannelCount);
+    return graphicalMeterRowCellCount();
+}
+
+std::vector<std::string> graphicalMeterRowLabels()
+{
+    std::vector<std::string> labels;
+    labels.reserve (static_cast<size_t> (graphicalMeterRowCellCount()));
+
+    for (int channel = 0; channel < fixedSourceMeterChannelCount(); ++channel)
+        labels.push_back (sourceChannelLabel (channel));
+
+    labels.push_back ("Mono Monitor Out");
+    return labels;
+}
+
+std::vector<std::string> graphicalMeterRowLabels (int sourceMeterChannelCount)
+{
+    juce::ignoreUnused (sourceMeterChannelCount);
+    return graphicalMeterRowLabels();
+}
+
+bool graphicalMeterRowShowsSourceAndMono (const std::vector<std::string>& labels,
+                                          int sourceMeterChannelCount)
+{
+    juce::ignoreUnused (sourceMeterChannelCount);
+
+    if (labels.size() != static_cast<size_t> (graphicalMeterRowCellCount()))
+        return false;
+
+    if (labels.back() != "Mono Monitor Out")
+        return false;
+
+    return labels.front() == "CH001"
+           && labels[29] == "CH030"
+           && labels[30] == "LFE";
+}
+
+bool formattedMeterSnapshotShowsSourceAndMono (const std::string& text)
+{
+    return text.find ("Source meters") != std::string::npos
+           && text.find ("Mono Monitor Out RMS=") != std::string::npos;
+}
+
+std::string formatMeterAlertSummary (const wave_relay::rt::MeterSnapshot& snapshot)
 {
     std::ostringstream output;
-    output << "Program meter CH001-CH030 + LFE 1/LFE 2: ";
-
-    for (int channel = 0; channel < wave_relay::rt::MeterSnapshot::programChannels; ++channel)
-    {
-        if (channel > 0)
-            output << " ";
-
-        const auto label = channel < 30 ? "CH" + juce::String (channel + 1).paddedLeft ('0', 3).toStdString()
-                                        : (channel == 30 ? "LFE1" : "LFE2");
-
-        output << label << "=" << formatDb (snapshot.programPeaks[static_cast<size_t> (channel)]) << "dB";
-    }
-
-    output << "\nMono downmix meter: " << formatDb (snapshot.monoPeak) << "dB";
-    output << " | program clips:";
+    output << sourceMeterRangeText() << " | clips:";
 
     auto anyClip = false;
 
-    for (int channel = 0; channel < wave_relay::rt::MeterSnapshot::programChannels; ++channel)
+    for (int channel = 0; channel < fixedSourceMeterChannelCount(); ++channel)
     {
-        const auto clips = snapshot.programClipCounts[static_cast<size_t> (channel)];
+        const auto clips = snapshot.sourceClipCounts[static_cast<size_t> (channel)];
 
         if (clips <= 0)
             continue;
 
         anyClip = true;
-        output << " " << (channel + 1) << ":" << clips;
+        output << " " << sourceChannelLabel (channel) << ":" << clips;
+    }
+
+    if (snapshot.monoClipCount > 0)
+    {
+        anyClip = true;
+        output << " Mono Monitor Out:" << snapshot.monoClipCount;
+    }
+
+    if (! anyClip)
+        output << " none";
+
+    output << " | non-finite: " << snapshot.nonFiniteCount;
+    return output.str();
+}
+
+std::string formatMeterRailSummary (const wave_relay::rt::MeterSnapshot& snapshot)
+{
+    auto highestSourceRms = 0.0f;
+    auto highestSourceChannel = 0;
+
+    for (int channel = 0; channel < fixedSourceMeterChannelCount(); ++channel)
+    {
+        const auto rms = snapshot.sourceRms[static_cast<size_t> (channel)];
+
+        if (rms > highestSourceRms)
+        {
+            highestSourceRms = rms;
+            highestSourceChannel = channel;
+        }
+    }
+
+    std::ostringstream output;
+    output << sourceMeterRangeText() << "\n";
+    if (allFixedSourceRmsInactive (snapshot))
+        output << "All source RMS meters inactive";
+    else
+        output << "Active " << sourceChannelLabel (highestSourceChannel)
+               << " RMS=" << formatDb (highestSourceRms) << "dB"
+               << " peak=" << formatDb (snapshot.sourcePeaks[static_cast<size_t> (highestSourceChannel)]) << "dB";
+
+    output << " | Mono Monitor Out RMS=" << formatDb (snapshot.monoRms) << "dB"
+           << " peak=" << formatDb (snapshot.monoPeak) << "dB\n";
+    output << formatMeterAlertSummary (snapshot);
+    return output.str();
+}
+
+std::string formatMeterSnapshot (const wave_relay::rt::MeterSnapshot& snapshot)
+{
+    std::ostringstream output;
+    output << sourceMeterRangeText() << ": ";
+
+    if (allFixedSourceRmsInactive (snapshot))
+    {
+        output << "all source RMS meters inactive";
+    }
+    else
+    {
+        for (int channel = 0; channel < fixedSourceMeterChannelCount(); ++channel)
+        {
+            if (channel > 0)
+                output << " ";
+
+            output << sourceChannelLabel (channel)
+                   << " RMS=" << formatDb (snapshot.sourceRms[static_cast<size_t> (channel)]) << "dB"
+                   << " peak=" << formatDb (snapshot.sourcePeaks[static_cast<size_t> (channel)]) << "dB";
+        }
+    }
+
+    output << " Mono Monitor Out RMS=" << formatDb (snapshot.monoRms) << "dB"
+           << " peak=" << formatDb (snapshot.monoPeak) << "dB";
+    output << "\n" << formatMeterAlertSummary (snapshot);
+    output << " | source clips:";
+
+    auto anyClip = false;
+
+    for (int channel = 0; channel < fixedSourceMeterChannelCount(); ++channel)
+    {
+        const auto clips = snapshot.sourceClipCounts[static_cast<size_t> (channel)];
+
+        if (clips <= 0)
+            continue;
+
+        anyClip = true;
+        output << " " << sourceChannelLabel (channel) << ":" << clips;
     }
 
     if (! anyClip)

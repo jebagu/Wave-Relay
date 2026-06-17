@@ -375,8 +375,11 @@ Artifacts to keep:
 
 Goal: prove program and mono meter values are correct enough for diagnostic truth, without treating them as physical output proof.
 
+Project note: meter accuracy should be verified with data, not visual judgment. Build or reuse deterministic fixtures with known per-channel RMS, peak, clip count, non-finite count, and silence/activity expectations, then compare the published meter snapshots and UI display-model strings against those golden values with explicit tolerances.
+
 Automated evidence:
 
+- Golden-fixture comparison for source RMS and peak per channel, including steady sine, stepped tone, silence, low-level below-gate activity, and channel-walk cases.
 - Meter tests for silence, single-channel activity, 32-channel channel walk, clip fixture, and non-finite handling.
 - Mono meter tests proving above-32 source contribution is included where expected.
 - UI display model tests for dB formatting, silence label, clip count, non-finite count, and fixed 32-slot program surface.
@@ -387,6 +390,7 @@ Objective pass criteria:
 
 - Program meter has exactly 32 visible slots.
 - Mono meter is always present.
+- Published RMS and peak values match fixture expectations within documented linear and dB tolerances after the RMS ballistic settling window.
 - Silence fixture shows silence.
 - Active channel fixture updates only the expected program meter slot.
 - Clip fixture increments clip evidence.
@@ -398,6 +402,7 @@ Objective pass criteria:
 Artifacts to keep:
 
 - meter correctness matrix;
+- golden fixture manifest with expected RMS/peak/clip/non-finite values and tolerances;
 - UI snapshot/model output;
 - publication timing/overload report;
 - warning that meters are local software evidence only.

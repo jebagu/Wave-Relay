@@ -73,7 +73,8 @@ int main (int argc, char** argv)
 
         ok = expect (result.isValid(), "32-channel interleaved file should validate") && ok;
         ok = expect (result.sourceChannels == 32, "32-channel file should report 32 channels") && ok;
-        ok = expect (result.ignoredOneToOneChannels == 0, "32-channel file should not warn about ignored channels") && ok;
+        ok = expect (result.routedOneToOneChannels == 31, "32-channel file should route first 31 channels") && ok;
+        ok = expect (result.ignoredOneToOneChannels == 1, "32-channel file should warn about one ignored channel") && ok;
     }
 
     {
@@ -82,8 +83,8 @@ int main (int argc, char** argv)
 
         ok = expect (result.isValid(), "33-channel interleaved file should validate with warning") && ok;
         ok = expect (result.sourceChannels == 33, "33-channel file should report 33 channels") && ok;
-        ok = expect (result.routedOneToOneChannels == 32, "33-channel file should route first 32 channels") && ok;
-        ok = expect (result.ignoredOneToOneChannels == 1, "33-channel file should warn about one ignored 1:1 channel") && ok;
+        ok = expect (result.routedOneToOneChannels == 31, "33-channel file should route first 31 channels") && ok;
+        ok = expect (result.ignoredOneToOneChannels == 2, "33-channel file should warn about two ignored 1:1 channels") && ok;
         ok = expect (! result.warnings.empty(), "33-channel file should include a warning") && ok;
 
         const auto summary = wave_relay::ui::formatSourceValidationSummary (
@@ -93,7 +94,7 @@ int main (int argc, char** argv)
                 .toStdString());
         ok = expect (summary.find ("Validation: valid") != std::string::npos,
                      "source summary should include validation status") && ok;
-        ok = expect (summary.find ("Channels: 33 source, 32 1:1 routed, 1 ignored") != std::string::npos,
+        ok = expect (summary.find ("Channels: 33 source, 31 1:1 routed, 2 ignored") != std::string::npos,
                      "source summary should include routed and ignored channels") && ok;
         ok = expect (summary.find ("Mono inclusion: 33 channel(s)") != std::string::npos,
                      "source summary should include mono inclusion count") && ok;
@@ -107,6 +108,10 @@ int main (int argc, char** argv)
 
         ok = expect (result.isValid(), "valid 32-file multi-mono folder should validate") && ok;
         ok = expect (result.sourceChannels == 32, "valid multi-mono folder should report 32 channels") && ok;
+        ok = expect (result.routedOneToOneChannels == 31,
+                     "valid multi-mono folder should route first 31 channels") && ok;
+        ok = expect (result.ignoredOneToOneChannels == 1,
+                     "valid multi-mono folder should warn about CH032 being ignored in 1:1") && ok;
         ok = expect (result.channelFiles.size() == 32, "valid multi-mono folder should preserve 32 ordered files") && ok;
         ok = expect (! result.channelFiles.empty() && result.channelFiles.front().channelNumber == 1,
                      "valid multi-mono folder should start at CH001") && ok;

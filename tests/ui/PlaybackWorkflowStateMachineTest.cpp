@@ -698,7 +698,7 @@ bool runMultichannelCase (const juce::File& projectRoot,
                  harness) && ok;
     ok = expectState (harness,
                       wave_relay::ui::PlaybackGraphState::ReadyStopped,
-                      "32-channel 1:1 source on stereo output should be ready for partial playback") && ok;
+                      "multichannel 1:1 source on stereo output should be ready for partial playback") && ok;
     harness.play();
     auto outputs = harness.render (2);
     ok = expectState (harness, wave_relay::ui::PlaybackGraphState::Playing, "Partial 1:1 Play should enter Playing") && ok;

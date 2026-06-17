@@ -23,9 +23,9 @@ enum class PreparedPlaybackStatus
 
 struct PlaybackBusLayout final
 {
-    int programBusChannels = 32;
+    int programBusChannels = 31;
     int monoBusChannels = 1;
-    int maxOneToOneSourceChannels = 32;
+    int maxOneToOneSourceChannels = 31;
 };
 
 struct PlaybackArchitectureChoice final

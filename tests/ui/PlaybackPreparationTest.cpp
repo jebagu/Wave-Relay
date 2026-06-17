@@ -21,8 +21,8 @@ wave_relay::ui::SourceValidationResult validSource (int sourceChannels)
     source.status = wave_relay::ui::SourceValidationStatus::valid;
     source.kind = wave_relay::ui::SourceKind::singleFile;
     source.sourceChannels = sourceChannels;
-    source.routedOneToOneChannels = std::min (sourceChannels, 32);
-    source.ignoredOneToOneChannels = std::max (0, sourceChannels - 32);
+    source.routedOneToOneChannels = std::min (sourceChannels, 31);
+    source.ignoredOneToOneChannels = std::max (0, sourceChannels - 31);
     source.sampleFrames = 512;
     source.sampleRate = 48000.0;
     source.bitsPerSample = 16;
@@ -48,9 +48,9 @@ int main()
         const auto state = wave_relay::ui::preparePlaybackState (validSource (32));
 
         ok = expect (state.isPrepared(), "valid source should prepare playback state") && ok;
-        ok = expect (state.busLayout.programBusChannels == 32, "program bus should be 32 channels") && ok;
+        ok = expect (state.busLayout.programBusChannels == 31, "program bus should be 31 channels") && ok;
         ok = expect (state.busLayout.monoBusChannels == 1, "mono bus should be explicit") && ok;
-        ok = expect (state.routedOneToOneChannels == 32, "32-channel source should route 32 channels") && ok;
+        ok = expect (state.routedOneToOneChannels == 31, "32-channel source should route first 31 channels") && ok;
         ok = expect (state.monoDownmixInputChannels == 32, "mono downmix should see all source channels") && ok;
         ok = expect (state.readerCreatedOutsideCallback, "reader creation should be outside callback") && ok;
         ok = expect (state.seekResetMustRunOutsideCallback, "seek/reset should be outside callback") && ok;
@@ -98,8 +98,8 @@ int main()
         const auto state = wave_relay::ui::preparePlaybackState (validSource (33));
 
         ok = expect (state.isPrepared(), "33-channel source should prepare playback state") && ok;
-        ok = expect (state.routedOneToOneChannels == 32, "33-channel source should route only first 32 in 1:1") && ok;
-        ok = expect (state.ignoredOneToOneChannels == 1, "33-channel source should track one ignored 1:1 channel") && ok;
+        ok = expect (state.routedOneToOneChannels == 31, "33-channel source should route only first 31 in 1:1") && ok;
+        ok = expect (state.ignoredOneToOneChannels == 2, "33-channel source should track two ignored 1:1 channels") && ok;
         ok = expect (state.monoDownmixInputChannels == 33, "mono bus should include all readable channels") && ok;
         ok = expect (! state.warnings.empty(), "33-channel source should carry warning") && ok;
     }
