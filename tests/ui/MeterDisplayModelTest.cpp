@@ -42,9 +42,9 @@ int main()
     ok = expect (wave_relay::ui::graphicalMeterRowCellCount (30) == 32,
                  "30-channel source should still show the fixed 31 source cells plus mono monitor") && ok;
     ok = expect (wave_relay::ui::graphicalMeterRowShowsSourceAndMono (labels, snapshot.sourceMeterChannelCount),
-                 "graphical meter row should label source cells followed by Mono Monitor Out") && ok;
-    ok = expect (labels[0] == "CH001" && labels[29] == "CH030" && labels[30] == "LFE" && labels[31] == "Mono Monitor Out",
-                 "graphical meter labels should use CH001-CH030, LFE, and Mono Monitor Out") && ok;
+                 "graphical meter row should sparsely label source cells followed by Mono") && ok;
+    ok = expect (labels[0] == "1" && labels[1].empty() && labels[2] == "3" && labels[29].empty() && labels[30] == "LFE" && labels[31] == "Mono",
+                 "graphical meter labels should use sparse odd numbers, LFE, and Mono") && ok;
     ok = expect (text.find ("CH001 RMS=-6.0dB peak=0.0dB") != std::string::npos, "display should include CH001 RMS and peak dB") && ok;
     ok = expect (text.find ("LFE RMS=-12.0dB peak=-6.0dB") != std::string::npos, "display should include LFE RMS and peak") && ok;
     ok = expect (text.find ("Mono Monitor Out RMS=-18.1dB peak=-12.0dB") != std::string::npos, "display should include mono monitor RMS and peak") && ok;
@@ -61,10 +61,11 @@ int main()
     ok = expect (wave_relay::ui::formattedMeterSnapshotShowsSourceAndMono (text),
                  "display contract should keep source and mono meters visible") && ok;
     ok = expect (wave_relay::ui::graphicalMeterRowLabels (30).size() == 32
-                     && wave_relay::ui::graphicalMeterRowLabels (30)[29] == "CH030"
+                     && wave_relay::ui::graphicalMeterRowLabels (30)[28] == "29"
+                     && wave_relay::ui::graphicalMeterRowLabels (30)[29].empty()
                      && wave_relay::ui::graphicalMeterRowLabels (30)[30] == "LFE"
-                     && wave_relay::ui::graphicalMeterRowLabels (30).back() == "Mono Monitor Out",
-                 "30-channel labels should keep the LFE placeholder visible") && ok;
+                     && wave_relay::ui::graphicalMeterRowLabels (30).back() == "Mono",
+                 "30-channel labels should keep sparse source labels and the LFE placeholder visible") && ok;
     ok = expect (wave_relay::ui::recommendedMeterDisplayPollHz() == 20,
                  "meter UI should use the documented 20 Hz timer polling cadence") && ok;
 

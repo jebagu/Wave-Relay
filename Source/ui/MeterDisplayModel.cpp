@@ -36,6 +36,18 @@ std::string sourceChannelLabel (int zeroBasedChannel)
     return output.str();
 }
 
+std::string graphicalSourceChannelLabel (int zeroBasedChannel)
+{
+    if (zeroBasedChannel == wave_relay::rt::MeterSnapshot::maxSourceMeterChannels - 1)
+        return "LFE";
+
+    const auto channelNumber = zeroBasedChannel + 1;
+    if (channelNumber % 2 == 0)
+        return {};
+
+    return std::to_string (channelNumber);
+}
+
 std::string sourceMeterRangeText()
 {
     return "Source meters CH001-CH030 + LFE + Mono Monitor Out";
@@ -75,9 +87,9 @@ std::vector<std::string> graphicalMeterRowLabels()
     labels.reserve (static_cast<size_t> (graphicalMeterRowCellCount()));
 
     for (int channel = 0; channel < fixedSourceMeterChannelCount(); ++channel)
-        labels.push_back (sourceChannelLabel (channel));
+        labels.push_back (graphicalSourceChannelLabel (channel));
 
-    labels.push_back ("Mono Monitor Out");
+    labels.push_back ("Mono");
     return labels;
 }
 
@@ -95,11 +107,13 @@ bool graphicalMeterRowShowsSourceAndMono (const std::vector<std::string>& labels
     if (labels.size() != static_cast<size_t> (graphicalMeterRowCellCount()))
         return false;
 
-    if (labels.back() != "Mono Monitor Out")
+    if (labels.back() != "Mono")
         return false;
 
-    return labels.front() == "CH001"
-           && labels[29] == "CH030"
+    return labels.front() == "1"
+           && labels[1].empty()
+           && labels[2] == "3"
+           && labels[29].empty()
            && labels[30] == "LFE";
 }
 

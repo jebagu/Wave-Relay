@@ -622,7 +622,7 @@ JUCE classes or patterns:
 - `juce::dsp::BallisticsFilter<float>` in RMS mode for source/file and mono activity values.
 - `juce::Decibels` for UI-side dB text formatting.
 - `juce::Timer` for display-cadence UI polling.
-- `juce::Component::paint` for the UI-thread-only graphical Source CH001-CH030 plus LFE plus Mono Monitor Out meter row, including continuous RMS body fill, peak line display, fixed dB tick marks, and clip/non-finite indicators.
+- `juce::Component::paint` for the UI-thread-only graphical Source CH001-CH030 plus LFE plus Mono meter row, including continuous RMS body fill, peak line display, sparse odd-number source labels, fixed dB tick marks, and clip/non-finite indicators.
 
 External libraries:
 
@@ -1840,7 +1840,7 @@ Notes:
 
 Purpose:
 
-- Tracks the production-utility shell with a fixed left transport rail and right tabbed workspace for Files / Queue, Settings, and Diagnostics.
+- Tracks the production-utility shell with a fixed left transport rail and right tabbed workspace for Files / Queue, Meters, Settings, and Diagnostics.
 
 Status:
 
@@ -1955,11 +1955,12 @@ Tests and guardrails:
 
 Manual verification:
 
-- Launch the app and confirm the left transport rail remains visible across Files / Queue, Settings, and Diagnostics tabs.
+- Launch the app and confirm the left transport rail remains visible across Files / Queue, Meters, Settings, and Diagnostics tabs.
 - Confirm the left rail shows album-art placeholder, current title/artist/album summary, transport controls, seek, volume, output mode, bit-perfect truth, device status, warning summary, and compact meter summary.
 - Confirm the Files / Queue tab shows source-open actions, current source status, and a current-item queue summary.
 - Confirm the Settings tab shows output device selection and full playback truth details.
-- Confirm the Diagnostics tab shows warnings, validation report, metadata detail, and full meter diagnostics.
+- Confirm the Meters tab appears immediately after Files / Queue, shows the full meter row with sparse odd-number source labels, constrains the meter strip to a capped height/aspect ratio, vertically centers the meter block in the panel, and keeps the bottom proof note to `RMS source activity, not hardware proof`.
+- Confirm the Diagnostics tab shows warnings, validation report, and metadata detail.
 - Do not treat local meter or device visibility as Dante/Sonic Sphere physical output proof.
 
 Real-time risk:
@@ -1975,6 +1976,7 @@ Notes:
 - This surface is display, source-selection, and source-truth composition only.
 - It does not add per-channel faders, proof/capture automation, or metadata-driven routing.
 - Meter polling remains UI-side and reads the existing latest-value snapshot.
+- The full meter row is placed on its own tab and uses a layout-only height/aspect cap, vertically centered in the panel, so taller windows do not stretch the bars into a tall, skinny shape.
 - Source-open actions use the existing prepared-memory source handoff path; this GUI revision does not change callback rendering or source lifetime policy.
 
 ## AUD-016: CSV Validation Report Diagnostics
@@ -3243,3 +3245,118 @@ Notes:
 - This evidence slice updates generated qualification/audit wording to match the current user-facing playback workflow.
 - It does not add runtime audio behavior or a capture engine.
 - Complete local monitor evidence is captured by a shell script outside the app process and remains separate from virtual, Dante, and speaker proof lanes.
+
+## AUD-027: Orbisonic Source-Lane Telemetry
+
+Purpose:
+
+- Tracks the Wave Relay-owned Orbisonic telemetry provider that publishes CH001-CH030 source-lane meter snapshots for later Orbital View Turbo consumption.
+- Keeps source-lane origin meters separate from speaker/output truth, Dante proof, and physical Sonic Sphere proof.
+
+Status:
+
+- `active`
+
+Files:
+
+- `Source/ui/MeterOutputSettings.h`
+- `Source/ui/MeterOutputSettings.cpp`
+- `Source/ui/OrbisonicSourceLaneTelemetry.h`
+- `Source/ui/OrbisonicSourceLaneTelemetry.cpp`
+- `Source/WaveRelayAudioComponent.h`
+- `Source/WaveRelayAudioComponent.cpp`
+- `tests/ui/MeterOutputSettingsTest.cpp`
+- `tests/ui/OrbisonicSourceLaneTelemetryTest.cpp`
+- `docs/rt/adr/0022-orbisonic-source-lane-telemetry.md`
+- `scripts/run_tests.sh`
+- `WaveRelay.jucer`
+
+Callback reachable:
+
+- no
+
+Callback entry points:
+
+- none
+
+Thread ownership:
+
+- UI thread: owns the Settings-tab `Meter Outputs` controls, JUCE app-property persistence, timer-side meter snapshot reads, source-lane frame mapping, registry JSON writes, POSIX shared-memory setup, and shared-memory frame publication.
+- Audio thread: no new ownership. The callback remains limited to existing `PlaybackEngine` render and `MeterHandoff` publication.
+- Background thread: no new ownership.
+
+Reuse decision:
+
+- `Existing Wave Relay MeterHandoff snapshots, UI Timer polling, JUCE ApplicationProperties/ComboBox/Label patterns, and the documented Orbisonic telemetry POSIX shared-memory/registry ABI were reused. No Swift package import, custom metering algorithm, VU/PPM/LUFS/true-peak analyzer, transport, decoder, SRC, ring buffer, lock-free queue, or callback telemetry path was introduced.`
+
+JUCE classes or patterns:
+
+- `juce::ApplicationProperties`
+- `juce::PropertiesFile`
+- `juce::ComboBox`
+- `juce::Label`
+- existing `juce::Timer` polling path
+
+External libraries:
+
+- none
+
+Local library index entries searched:
+
+- `Decision: use`
+- `Decision: study`
+- `Decision: manual-review`
+- `Decision: avoid`
+- Search terms: `sourceLaneMeters`, `speakerMeters`, `ProcessLocalLatestSlot`, `shared-memory`, `SPSC`, `seqlock`, `latest value`, `VU`, `PPM`, `LUFS`, `R128`, `BS.1770`, `true peak`, `dBTP`, `BallisticsFilter`
+
+Dependency/license status:
+
+- No external dependency added.
+- Uses macOS system POSIX shared-memory APIs outside the audio callback.
+- Uses the documented Orbisonic telemetry ABI as an interoperability contract; no Swift package code is vendored or linked into Wave Relay.
+
+Allowed callback operations:
+
+- None from this telemetry surface.
+
+Forbidden callback operations:
+
+- Registry JSON reads/writes, shared-memory create/open/map/unmap/unlink, shared-memory frame publication, settings persistence, filesystem access, JSON formatting, logging, allocation, locks, waits, networking, SwiftUI, and consumer notification.
+
+Preparation required outside callback:
+
+- Load persisted meter-output settings.
+- Create/register the Orbisonic provider segment.
+- Read timer-polled meter snapshots.
+- Map CH001-CH030 into source lane IDs 1-30.
+- Publish source-lane latest frames and heartbeat registry records.
+
+Tests and guardrails:
+
+- `tests/ui/MeterOutputSettingsTest.cpp`
+- `tests/ui/OrbisonicSourceLaneTelemetryTest.cpp`
+- `scripts/run_tests.sh`
+- `scripts/check_rt_audio.sh`
+- `scripts/build_debug_macos.sh`
+- `scripts/build_release_macos.sh`
+
+Manual verification:
+
+- Launch the app, open Settings, and confirm `Meter Outputs` shows `Source lane meters` for app meter reads and Orbisonic telemetry publication.
+- Confirm Orbisonic registry records appear under `~/Library/Caches/Orbisonic/Telemetry/registry-v1/providers/` while Wave Relay is running.
+- Do not expect current Orbital View Turbo live rendering to display this source-lane slot until a later Turbo consumer update adds `sourceLaneMeters` support.
+
+Real-time risk:
+
+- `low`
+
+Last audited:
+
+- 2026-06-17
+
+Notes:
+
+- The provider publishes exactly 30 source-lane records for CH001-CH030.
+- LFE/source channel 31 and unused channel 32 are not published.
+- RMS/peak/clip values come from existing Wave Relay meter snapshots. No new ballistics or loudness calculation was added.
+- Source-lane telemetry explains origin, not destination, and is not Dante route proof or physical speaker proof.

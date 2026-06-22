@@ -7,7 +7,9 @@
 #include "ui/DeviceStatusModel.h"
 #include "ui/MetadataSidecar.h"
 #include "ui/MeterDisplayModel.h"
+#include "ui/MeterOutputSettings.h"
 #include "ui/MeterStripComponent.h"
+#include "ui/OrbisonicSourceLaneTelemetry.h"
 #include "ui/PlaybackPreparation.h"
 #include "ui/PlaybackStatusModel.h"
 #include "ui/SourceValidation.h"
@@ -53,6 +55,11 @@ private:
     void updateMetadataStatus();
     void updatePlaybackStatus();
     void updateMeterStatus();
+    void loadMeterOutputSettings();
+    void saveMeterOutputSettings();
+    void updateMeterOutputControls();
+    void updateMeterOutputStatus();
+    void publishOrbisonicSourceLaneTelemetry();
     void updateWarningStatus();
     wave_relay::ui::ValidationReportSnapshot buildCurrentReportSnapshot() const;
     void updateReportStatus();
@@ -82,11 +89,13 @@ private:
     juce::Label railMeterStatus;
     juce::TabbedComponent workspaceTabs { juce::TabbedButtonBar::TabsAtTop };
     juce::Component filesQueueTab;
+    juce::Component metersTab;
     juce::Component settingsTab;
     juce::Component diagnosticsTab;
     juce::GroupComponent devicePanel;
     juce::GroupComponent sourcePanel;
     juce::GroupComponent playbackPanel;
+    juce::GroupComponent meterOutputPanel;
     juce::GroupComponent metadataPanel;
     juce::GroupComponent meterPanel;
     juce::GroupComponent warningPanel;
@@ -110,6 +119,11 @@ private:
     juce::Slider seekSlider;
     juce::Label seekReadoutLabel;
     juce::Label playbackStatus;
+    juce::Label appMeterSourceLabel;
+    juce::ComboBox appMeterSourceSelector;
+    juce::Label telemetryOutputLabel;
+    juce::ComboBox telemetryOutputSelector;
+    juce::Label meterOutputStatus;
     juce::Label metadataStatus;
     wave_relay::ui::MeterStripComponent meterStrip;
     juce::Label meterStatus;
@@ -118,6 +132,7 @@ private:
     juce::Label reportStatus;
     juce::AudioDeviceManager deviceManager;
     juce::AudioSourcePlayer audioSourcePlayer;
+    juce::ApplicationProperties appProperties;
     wave_relay::ui::SourceOpenCoordinator sourceOpenCoordinator;
     wave_relay::ui::BackgroundSourcePreparationCoordinator sourcePreparationCoordinator;
     wave_relay::rt::AudioKernel kernel;
@@ -131,6 +146,8 @@ private:
     wave_relay::ui::SourcePreparationSnapshot latestPreparationSnapshot;
     wave_relay::ui::PlaybackStatusSummary latestPlaybackSummary;
     wave_relay::ui::MetadataSidecarResult latestMetadataSidecar;
+    wave_relay::ui::MeterOutputSettings meterOutputSettings;
+    wave_relay::ui::OrbisonicSourceLaneTelemetryProvider orbisonicTelemetryProvider;
     std::shared_ptr<juce::AudioBuffer<float>> runtimeDecodedBuffer;
     std::unique_ptr<juce::MemoryAudioSource> runtimeMemorySource;
     bool audioCallbackAttached = false;

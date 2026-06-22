@@ -33,6 +33,7 @@
 		77F1B3516A0F77FF30A56A5E /* MetalKit.framework */ = {isa = PBXBuildFile; fileRef = C10F10D2946BD4374588B3D8; settings = { ATTRIBUTES = (Weak, ); }; };
 		7A53E855920FD9FA929A5D6A /* include_juce_events.mm */ = {isa = PBXBuildFile; fileRef = AE7A6DF6EE5BD1348F9EBA37; };
 		8AC259BA3C67B16FAF41DDEC /* Foundation.framework */ = {isa = PBXBuildFile; fileRef = AFC3085CDE97256BEC2DCE5A; };
+		92D467FA27F37F140961A110 /* MeterOutputSettings.cpp */ = {isa = PBXBuildFile; fileRef = F738D950DAB8FF9A7C4DB009; };
 		9334C89B6E89D50BFC1BA224 /* MeterDisplayModel.cpp */ = {isa = PBXBuildFile; fileRef = 2E80D8954BF1CB182BEEC8D9; };
 		9499EF5359B05D61976FCAC9 /* InternalTestSignal.cpp */ = {isa = PBXBuildFile; fileRef = 1466141D4B6D9A14D87492CC; };
 		9615595220EBD7D5F1DF548C /* AudioKernel.cpp */ = {isa = PBXBuildFile; fileRef = 5CEAA962686E49D6CA730D0F; };
@@ -44,6 +45,7 @@
 		D53CD3A3E0ED38F51A7F95DD /* MeterStripComponent.cpp */ = {isa = PBXBuildFile; fileRef = 075C8B4F14837AB59B07B0FF; };
 		DE754172267D5048FD10326C /* QuartzCore.framework */ = {isa = PBXBuildFile; fileRef = FAD5A5B0E691EEEE809BA1E4; };
 		E2663B12E485716EE94288B7 /* include_juce_gui_basics.mm */ = {isa = PBXBuildFile; fileRef = 0705538F9FA4F589B21CE8AD; };
+		E30ECDC3E545CA781B425613 /* OrbisonicSourceLaneTelemetry.cpp */ = {isa = PBXBuildFile; fileRef = 786DC4C5D7EAF7E529A581DC; };
 		E31625F0547F15905F22B888 /* include_juce_graphics_Sheenbidi.c */ = {isa = PBXBuildFile; fileRef = 129526E5C4536827EF8CAE95; };
 		E8639B330CD673044B8D9A8C /* include_juce_dsp.mm */ = {isa = PBXBuildFile; fileRef = 3D4C0332ED7F26512BC54DC6; };
 		EDA663987A8177E3B2F1E1C0 /* PlaybackStatusModel.cpp */ = {isa = PBXBuildFile; fileRef = 197138B2A012F3BE0511A9FB; };
@@ -89,6 +91,7 @@
 		703E871621F6F97F6394593C /* Metal.framework */ /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		75E670687A0C25525C4D1636 /* include_juce_core.mm */ /* include_juce_core.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_core.mm; path = ../../JuceLibraryCode/include_juce_core.mm; sourceTree = SOURCE_ROOT; };
 		76B6AF10E707A15B68FDEEFB /* include_juce_audio_basics.mm */ /* include_juce_audio_basics.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_basics.mm; path = ../../JuceLibraryCode/include_juce_audio_basics.mm; sourceTree = SOURCE_ROOT; };
+		786DC4C5D7EAF7E529A581DC /* OrbisonicSourceLaneTelemetry.cpp */ /* OrbisonicSourceLaneTelemetry.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = OrbisonicSourceLaneTelemetry.cpp; path = ../../Source/ui/OrbisonicSourceLaneTelemetry.cpp; sourceTree = SOURCE_ROOT; };
 		7A5337BF5175BFE3B900D53F /* App */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Wave Relay.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8377C416F564620199E56B52 /* AudioKernel.h */ /* AudioKernel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = AudioKernel.h; path = ../../Source/rt/AudioKernel.h; sourceTree = SOURCE_ROOT; };
 		8F9FF9B381D174613E3EFCCC /* PlaybackStatusModel.h */ /* PlaybackStatusModel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = PlaybackStatusModel.h; path = ../../Source/ui/PlaybackStatusModel.h; sourceTree = SOURCE_ROOT; };
@@ -103,12 +106,14 @@
 		AE721D38FC99B4FDE4358EE2 /* ValidationReport.h */ /* ValidationReport.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = ValidationReport.h; path = ../../Source/ui/ValidationReport.h; sourceTree = SOURCE_ROOT; };
 		AE7A6DF6EE5BD1348F9EBA37 /* include_juce_events.mm */ /* include_juce_events.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_events.mm; path = ../../JuceLibraryCode/include_juce_events.mm; sourceTree = SOURCE_ROOT; };
 		AFC3085CDE97256BEC2DCE5A /* Foundation.framework */ /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		B12A79E8561B543D0B710BA5 /* MeterOutputSettings.h */ /* MeterOutputSettings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MeterOutputSettings.h; path = ../../Source/ui/MeterOutputSettings.h; sourceTree = SOURCE_ROOT; };
 		B3A81D9A5EBBD9B4C5C8D44D /* Main.cpp */ /* Main.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Main.cpp; path = ../../Source/Main.cpp; sourceTree = SOURCE_ROOT; };
 		B88375081FC694C7815AF053 /* PlaybackEngine.h */ /* PlaybackEngine.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = PlaybackEngine.h; path = ../../Source/rt/PlaybackEngine.h; sourceTree = SOURCE_ROOT; };
 		BB6A7A76A9D0FAAB168DEA58 /* juce_events */ /* juce_events */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_events; path = "../../../../vibecode-JUCE/modules/juce_events"; sourceTree = SOURCE_ROOT; };
 		BF394E624FA695DB3A63D8BC /* DeviceStatusModel.cpp */ /* DeviceStatusModel.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = DeviceStatusModel.cpp; path = ../../Source/ui/DeviceStatusModel.cpp; sourceTree = SOURCE_ROOT; };
 		C10F10D2946BD4374588B3D8 /* MetalKit.framework */ /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		DAA37AB068613292F455B5DA /* juce_gui_basics */ /* juce_gui_basics */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_gui_basics; path = "../../../../vibecode-JUCE/modules/juce_gui_basics"; sourceTree = SOURCE_ROOT; };
+		DAB007124BAD3395E5D17958 /* OrbisonicSourceLaneTelemetry.h */ /* OrbisonicSourceLaneTelemetry.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrbisonicSourceLaneTelemetry.h; path = ../../Source/ui/OrbisonicSourceLaneTelemetry.h; sourceTree = SOURCE_ROOT; };
 		DE639C12455832B48F3EF8CD /* MetadataSidecar.cpp */ /* MetadataSidecar.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MetadataSidecar.cpp; path = ../../Source/ui/MetadataSidecar.cpp; sourceTree = SOURCE_ROOT; };
 		DFFA027254A729251D31C86D /* include_juce_gui_basics_2.cpp */ /* include_juce_gui_basics_2.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = include_juce_gui_basics_2.cpp; path = ../../JuceLibraryCode/include_juce_gui_basics_2.cpp; sourceTree = SOURCE_ROOT; };
 		E2C9DE4B6EC63FB612920682 /* JuceHeader.h */ /* JuceHeader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = JuceHeader.h; path = ../../JuceLibraryCode/JuceHeader.h; sourceTree = SOURCE_ROOT; };
@@ -118,6 +123,7 @@
 		F1C04AC8C826BE517E083FE9 /* PlaybackPreparation.cpp */ /* PlaybackPreparation.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = PlaybackPreparation.cpp; path = ../../Source/ui/PlaybackPreparation.cpp; sourceTree = SOURCE_ROOT; };
 		F3B34A2BC29362C45728D2ED /* juce_audio_basics */ /* juce_audio_basics */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_audio_basics; path = "../../../../vibecode-JUCE/modules/juce_audio_basics"; sourceTree = SOURCE_ROOT; };
 		F511988F5C72844CC55869A8 /* Info-App.plist */ /* Info-App.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info-App.plist"; path = "Info-App.plist"; sourceTree = SOURCE_ROOT; };
+		F738D950DAB8FF9A7C4DB009 /* MeterOutputSettings.cpp */ /* MeterOutputSettings.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MeterOutputSettings.cpp; path = ../../Source/ui/MeterOutputSettings.cpp; sourceTree = SOURCE_ROOT; };
 		F9EF84A784D31B77FBB04031 /* include_juce_audio_formats.mm */ /* include_juce_audio_formats.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_formats.mm; path = ../../JuceLibraryCode/include_juce_audio_formats.mm; sourceTree = SOURCE_ROOT; };
 		FAD5A5B0E691EEEE809BA1E4 /* QuartzCore.framework */ /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		FBB1CEC6AB21B9F37A54AEC4 /* DeviceStatusModel.h */ /* DeviceStatusModel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = DeviceStatusModel.h; path = ../../Source/ui/DeviceStatusModel.h; sourceTree = SOURCE_ROOT; };
@@ -230,8 +236,12 @@
 				F1C04AC8C826BE517E083FE9,
 				33099D99D154E7802589F449,
 				2E80D8954BF1CB182BEEC8D9,
+				B12A79E8561B543D0B710BA5,
+				F738D950DAB8FF9A7C4DB009,
 				23BE43BA21BF9EE50314A2DE,
 				075C8B4F14837AB59B07B0FF,
+				DAB007124BAD3395E5D17958,
+				786DC4C5D7EAF7E529A581DC,
 				8F9FF9B381D174613E3EFCCC,
 				197138B2A012F3BE0511A9FB,
 				24572F60E00AAB74CF395458,
@@ -405,7 +415,9 @@
 				1F61C726630220E8CE1B53C8,
 				0853E736D0213EAA33B05DA6,
 				9334C89B6E89D50BFC1BA224,
+				92D467FA27F37F140961A110,
 				D53CD3A3E0ED38F51A7F95DD,
+				E30ECDC3E545CA781B425613,
 				EDA663987A8177E3B2F1E1C0,
 				0A5C5BE68E7E8619FE013A6C,
 				2DAEFA61D8E4E6F76B044ADD,

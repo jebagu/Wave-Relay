@@ -9,6 +9,7 @@ Current implementation:
 - `SourceValidation` opens WAV-family files and deterministic multi-mono folders with JUCE readers for validation only, accepts exactly one unambiguous `CH###` token anywhere in each multi-mono filename stem, and formats selected-source status.
 - `PlaybackPreparation` turns valid source facts into a value-type prepared playback state, owns request-id background preparation snapshots, decodes selected sources into memory on the background path, and records the U3/U4 source-handoff rule: decoded `juce::MemoryAudioSource` is the only approved callback source shape, while file-backed reader/transport/buffering sources are rejected for direct callback pulls.
 - `MeterDisplayModel` formats timer-polled meter snapshots for the UI. Formatting is UI-side only.
+- `MeterOutputSettings` owns persisted source-lane meter-output settings; `OrbisonicSourceLaneTelemetry` publishes CH001-CH030 source-lane meter snapshots to Orbisonic telemetry from the UI/control plane only.
 - `PlaybackStatusModel` computes playback graph policy, bit-perfect, SRC, monitor-mode, and volume status outside the audio callback.
 - `MetadataSidecar` parses JSON/XML/YAML sidecars for read-only display outside the audio callback.
 - `WaveRelayAudioComponent` composes a single-window utility shell with always-visible source, output, playback, metadata, warning, report, and meter sections.
@@ -30,6 +31,7 @@ Allowed work:
 - Display adapters.
 - Timer-driven UI polling of audio telemetry.
 - Meter snapshot formatting after the callback publishes bounded meter state.
+- Orbisonic source-lane telemetry publication from timer-polled meter snapshots. Registry/shared-memory writes must remain outside the audio callback.
 - UI-only warning aggregation from display-model summaries.
 - Playback graph policy and Playback/SRC/bit-perfect status formatting from non-realtime state.
 - Read-only metadata sidecar discovery, parsing, album-art path checks, and channel-label display.

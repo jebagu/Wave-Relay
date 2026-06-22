@@ -235,6 +235,15 @@ std::string formatRailTruth (wave_relay::ui::PlaybackGraphState graphState,
 
 WaveRelayAudioComponent::WaveRelayAudioComponent()
 {
+    juce::PropertiesFile::Options options;
+    options.applicationName = "Wave Relay";
+    options.filenameSuffix = "settings";
+    options.osxLibrarySubFolder = "Application Support";
+    options.folderName = "Sonic Sphere";
+    options.storageFormat = juce::PropertiesFile::storeAsXML;
+    appProperties.setStorageParameters (options);
+    loadMeterOutputSettings();
+
     title.setText ("Wave Relay", juce::dontSendNotification);
     title.setJustificationType (juce::Justification::centred);
     title.setFont (juce::FontOptions (26.0f, juce::Font::bold));
@@ -257,6 +266,7 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     configurePanel (devicePanel, "Output Device");
     configurePanel (sourcePanel, "Source Open");
     configurePanel (playbackPanel, "Playback Truth");
+    configurePanel (meterOutputPanel, "Meter Outputs");
     configurePanel (metadataPanel, "Source Metadata");
     configurePanel (meterPanel, "Meters");
     configurePanel (warningPanel, "Warnings");
@@ -267,17 +277,19 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
 
     workspaceTabs.setTabBarDepth (34);
     workspaceTabs.addTab ("Files / Queue", juce::Colour (0xff151820), &filesQueueTab, false);
+    workspaceTabs.addTab ("Meters", juce::Colour (0xff151820), &metersTab, false);
     workspaceTabs.addTab ("Settings", juce::Colour (0xff151820), &settingsTab, false);
     workspaceTabs.addTab ("Diagnostics", juce::Colour (0xff151820), &diagnosticsTab, false);
 
     filesQueueTab.addAndMakeVisible (sourcePanel);
     filesQueueTab.addAndMakeVisible (queuePanel);
     settingsTab.addAndMakeVisible (devicePanel);
+    settingsTab.addAndMakeVisible (meterOutputPanel);
     settingsTab.addAndMakeVisible (playbackPanel);
     diagnosticsTab.addAndMakeVisible (metadataPanel);
-    diagnosticsTab.addAndMakeVisible (meterPanel);
     diagnosticsTab.addAndMakeVisible (warningPanel);
     diagnosticsTab.addAndMakeVisible (reportPanel);
+    metersTab.addAndMakeVisible (meterPanel);
 
     albumArtPlaceholder.setText ("Album Art\nPlaceholder", juce::dontSendNotification);
     albumArtPlaceholder.setJustificationType (juce::Justification::centred);
@@ -374,6 +386,29 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     configureBodyLabel (playbackStatus, 14.0f);
     addAndMakeVisible (playbackStatus);
 
+    appMeterSourceLabel.setText ("App meter reads", juce::dontSendNotification);
+    appMeterSourceLabel.setJustificationType (juce::Justification::centredLeft);
+    appMeterSourceLabel.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    addAndMakeVisible (appMeterSourceLabel);
+
+    appMeterSourceSelector.addItem ("Source lane meters", 1);
+    appMeterSourceSelector.setTextWhenNothingSelected ("Source lane meters");
+    appMeterSourceSelector.addListener (this);
+    addAndMakeVisible (appMeterSourceSelector);
+
+    telemetryOutputLabel.setText ("Orbisonic telemetry publishes", juce::dontSendNotification);
+    telemetryOutputLabel.setJustificationType (juce::Justification::centredLeft);
+    telemetryOutputLabel.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    addAndMakeVisible (telemetryOutputLabel);
+
+    telemetryOutputSelector.addItem ("Source lane meters", 1);
+    telemetryOutputSelector.setTextWhenNothingSelected ("Source lane meters");
+    telemetryOutputSelector.addListener (this);
+    addAndMakeVisible (telemetryOutputSelector);
+
+    configureBodyLabel (meterOutputStatus, 12.0f);
+    addAndMakeVisible (meterOutputStatus);
+
     configureBodyLabel (metadataStatus, 13.0f);
     addAndMakeVisible (metadataStatus);
 
@@ -406,13 +441,18 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     filesQueueTab.addAndMakeVisible (queueStatus);
     settingsTab.addAndMakeVisible (outputDeviceSelector);
     settingsTab.addAndMakeVisible (deviceStatus);
+    settingsTab.addAndMakeVisible (appMeterSourceLabel);
+    settingsTab.addAndMakeVisible (appMeterSourceSelector);
+    settingsTab.addAndMakeVisible (telemetryOutputLabel);
+    settingsTab.addAndMakeVisible (telemetryOutputSelector);
+    settingsTab.addAndMakeVisible (meterOutputStatus);
     settingsTab.addAndMakeVisible (playbackStatus);
     diagnosticsTab.addAndMakeVisible (metadataStatus);
-    diagnosticsTab.addAndMakeVisible (meterStrip);
-    diagnosticsTab.addAndMakeVisible (meterStatus);
     diagnosticsTab.addAndMakeVisible (warningStatus);
     diagnosticsTab.addAndMakeVisible (reportButton);
     diagnosticsTab.addAndMakeVisible (reportStatus);
+    metersTab.addAndMakeVisible (meterStrip);
+    metersTab.addAndMakeVisible (meterStatus);
 
     setSize (1240, 780);
     deviceManager.initialise (0, 2, nullptr, true);
@@ -422,6 +462,8 @@ WaveRelayAudioComponent::WaveRelayAudioComponent()
     updateSourceStatus();
     updateMetadataStatus();
     updatePlaybackStatus();
+    updateMeterOutputControls();
+    updateMeterOutputStatus();
     updateMeterStatus();
     updateWarningStatus();
     updateReportStatus();
@@ -568,12 +610,26 @@ void WaveRelayAudioComponent::resized()
     auto settingsArea = settingsTab.getLocalBounds().reduced (16);
     devicePanel.setBounds (settingsArea.removeFromTop (260));
     settingsArea.removeFromTop (12);
+    meterOutputPanel.setBounds (settingsArea.removeFromTop (176));
+    settingsArea.removeFromTop (12);
     playbackPanel.setBounds (settingsArea);
 
     auto deviceContent = devicePanel.getBounds().reduced (18, 24);
     outputDeviceSelector.setBounds (deviceContent.removeFromTop (30));
     deviceContent.removeFromTop (10);
     deviceStatus.setBounds (deviceContent);
+
+    auto meterOutputContent = meterOutputPanel.getBounds().reduced (18, 24);
+    auto appMeterRow = meterOutputContent.removeFromTop (30);
+    appMeterSourceLabel.setBounds (appMeterRow.removeFromLeft (168));
+    appMeterSourceSelector.setBounds (appMeterRow.removeFromLeft (220));
+    meterOutputContent.removeFromTop (8);
+    auto telemetryRow = meterOutputContent.removeFromTop (30);
+    telemetryOutputLabel.setBounds (telemetryRow.removeFromLeft (212));
+    telemetryOutputSelector.setBounds (telemetryRow.removeFromLeft (220));
+    meterOutputContent.removeFromTop (8);
+    meterOutputStatus.setBounds (meterOutputContent);
+
     playbackStatus.setBounds (playbackPanel.getBounds().reduced (18, 24));
 
     auto diagnosticsArea = diagnosticsTab.getLocalBounds().reduced (16);
@@ -586,8 +642,6 @@ void WaveRelayAudioComponent::resized()
 
     auto lowerDiagnostics = diagnosticsArea.removeFromTop (190);
     metadataPanel.setBounds (lowerDiagnostics);
-    diagnosticsArea.removeFromTop (12);
-    meterPanel.setBounds (diagnosticsArea);
 
     warningStatus.setBounds (warningPanel.getBounds().reduced (18, 24));
     auto reportContent = reportPanel.getBounds().reduced (18, 24);
@@ -595,10 +649,22 @@ void WaveRelayAudioComponent::resized()
     reportContent.removeFromTop (8);
     reportStatus.setBounds (reportContent);
     metadataStatus.setBounds (metadataPanel.getBounds().reduced (18, 24));
+
+    auto metersArea = metersTab.getLocalBounds().reduced (16);
+    meterPanel.setBounds (metersArea);
     auto meterContent = meterPanel.getBounds().reduced (18, 24);
-    meterStatus.setBounds (meterContent.removeFromBottom (26));
-    meterContent.removeFromBottom (6);
-    meterStrip.setBounds (meterContent);
+    constexpr int meterStatusHeight = 26;
+    constexpr int meterStatusGap = 6;
+    constexpr int maxMeterStripHeight = 320;
+    const auto availableMeterStripHeight = std::max (0, meterContent.getHeight() - meterStatusHeight - meterStatusGap);
+    const auto aspectMeterStripHeight = static_cast<int> (static_cast<float> (meterContent.getWidth()) * 0.42f);
+    const auto cappedMeterStripHeight = std::min (maxMeterStripHeight, aspectMeterStripHeight);
+    const auto meterStripHeight = std::min (availableMeterStripHeight, cappedMeterStripHeight);
+    const auto meterBlockHeight = meterStripHeight + meterStatusGap + meterStatusHeight;
+    meterContent.removeFromTop (std::max (0, (meterContent.getHeight() - meterBlockHeight) / 2));
+    meterStrip.setBounds (meterContent.removeFromTop (meterStripHeight));
+    meterContent.removeFromTop (meterStatusGap);
+    meterStatus.setBounds (meterContent.removeFromTop (meterStatusHeight));
 }
 
 void WaveRelayAudioComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
@@ -611,6 +677,7 @@ void WaveRelayAudioComponent::timerCallback()
 {
     updatePlaybackStatus();
     updateMeterStatus();
+    publishOrbisonicSourceLaneTelemetry();
 }
 
 void WaveRelayAudioComponent::sliderValueChanged (juce::Slider* slider)
@@ -749,6 +816,16 @@ void WaveRelayAudioComponent::buttonClicked (juce::Button* button)
 
 void WaveRelayAudioComponent::comboBoxChanged (juce::ComboBox* comboBox)
 {
+    if (comboBox == &appMeterSourceSelector || comboBox == &telemetryOutputSelector)
+    {
+        meterOutputSettings.appMeterReads = wave_relay::ui::MeterStreamKind::sourceLaneMeters;
+        meterOutputSettings.orbisonicTelemetryPublishes = wave_relay::ui::MeterStreamKind::sourceLaneMeters;
+        saveMeterOutputSettings();
+        updateMeterOutputControls();
+        updateMeterOutputStatus();
+        return;
+    }
+
     if (comboBox != &outputDeviceSelector || updatingOutputDeviceSelector)
         return;
 
@@ -1411,8 +1488,69 @@ void WaveRelayAudioComponent::updateMeterStatus()
 {
     const auto snapshot = playbackEngine.readMeterSnapshot();
     meterStrip.setSnapshot (snapshot);
-    meterStatus.setText (wave_relay::ui::formatMeterAlertSummary (snapshot), juce::dontSendNotification);
+    meterStatus.setText ("RMS source activity, not hardware proof", juce::dontSendNotification);
     railMeterStatus.setText (wave_relay::ui::formatMeterRailSummary (snapshot), juce::dontSendNotification);
+}
+
+void WaveRelayAudioComponent::loadMeterOutputSettings()
+{
+    meterOutputSettings = wave_relay::ui::defaultMeterOutputSettings();
+
+    if (auto* settings = appProperties.getUserSettings())
+    {
+        meterOutputSettings.appMeterReads = wave_relay::ui::meterStreamKindFromKey (
+            settings->getValue ("meterOutputs.appMeterReads").toStdString(),
+            meterOutputSettings.appMeterReads);
+        meterOutputSettings.orbisonicTelemetryPublishes = wave_relay::ui::meterStreamKindFromKey (
+            settings->getValue ("meterOutputs.orbisonicTelemetryPublishes").toStdString(),
+            meterOutputSettings.orbisonicTelemetryPublishes);
+    }
+
+    if (! wave_relay::ui::meterStreamKindIsImplemented (meterOutputSettings.appMeterReads))
+        meterOutputSettings.appMeterReads = wave_relay::ui::MeterStreamKind::sourceLaneMeters;
+
+    if (! wave_relay::ui::meterStreamKindIsImplemented (meterOutputSettings.orbisonicTelemetryPublishes))
+        meterOutputSettings.orbisonicTelemetryPublishes = wave_relay::ui::MeterStreamKind::sourceLaneMeters;
+}
+
+void WaveRelayAudioComponent::saveMeterOutputSettings()
+{
+    if (auto* settings = appProperties.getUserSettings())
+    {
+        settings->setValue ("meterOutputs.appMeterReads",
+                            wave_relay::ui::meterStreamKindKey (meterOutputSettings.appMeterReads));
+        settings->setValue ("meterOutputs.orbisonicTelemetryPublishes",
+                            wave_relay::ui::meterStreamKindKey (meterOutputSettings.orbisonicTelemetryPublishes));
+        settings->saveIfNeeded();
+    }
+}
+
+void WaveRelayAudioComponent::updateMeterOutputControls()
+{
+    appMeterSourceSelector.setSelectedId (1, juce::dontSendNotification);
+    telemetryOutputSelector.setSelectedId (1, juce::dontSendNotification);
+}
+
+void WaveRelayAudioComponent::updateMeterOutputStatus()
+{
+    auto text = wave_relay::ui::formatMeterOutputSettingsSummary (meterOutputSettings);
+    text += "\n";
+    text += orbisonicTelemetryProvider.status();
+    meterOutputStatus.setText (text, juce::dontSendNotification);
+}
+
+void WaveRelayAudioComponent::publishOrbisonicSourceLaneTelemetry()
+{
+    if (meterOutputSettings.orbisonicTelemetryPublishes != wave_relay::ui::MeterStreamKind::sourceLaneMeters)
+        return;
+
+    const auto snapshot = playbackEngine.readMeterSnapshot();
+    const auto frame = wave_relay::ui::makeSourceLaneTelemetryFrame (
+        snapshot,
+        lastPreparedSampleRate,
+        static_cast<std::uint32_t> (std::max (0, lastPreparedBlockSize)));
+    orbisonicTelemetryProvider.publish (frame);
+    updateMeterOutputStatus();
 }
 
 void WaveRelayAudioComponent::updateWarningStatus()

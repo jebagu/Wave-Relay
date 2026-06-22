@@ -56,12 +56,15 @@ juce::Colour meterColourForDb (float db) noexcept
 juce::String labelForCell (const wave_relay::rt::MeterSnapshot& snapshot, int cell)
 {
     if (cell < sourceMeterChannelCount (snapshot) - 1)
-        return "CH" + juce::String (cell + 1).paddedLeft ('0', 3);
+    {
+        const auto channelNumber = cell + 1;
+        return channelNumber % 2 == 1 ? juce::String (channelNumber) : juce::String();
+    }
 
     if (cell == sourceMeterChannelCount (snapshot) - 1)
         return "LFE";
 
-    return "Mono\nMonitor\nOut";
+    return "Mono";
 }
 
 float rmsForCell (const wave_relay::rt::MeterSnapshot& snapshot, int cell) noexcept
@@ -199,23 +202,13 @@ void MeterStripComponent::paint (juce::Graphics& g)
     if (bounds.getWidth() <= 0 || bounds.getHeight() <= 0)
         return;
 
-    auto header = bounds.removeFromTop (16);
     const auto sourceChannels = sourceMeterChannelCount (latestSnapshot);
-    g.setColour (juce::Colours::white.withAlpha (0.78f));
-    g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
-    g.drawText ("Source RMS CH001-CH030 + LFE",
-                header.removeFromLeft (178),
-                juce::Justification::centredLeft);
-    g.setFont (juce::FontOptions (9.0f));
-    g.drawText ("RMS source activity, not hardware proof", header, juce::Justification::centredRight);
-
-    bounds.removeFromTop (4);
 
     const auto totalCells = sourceChannels + 1;
     auto scaleGutter = bounds.removeFromLeft (28);
     bounds.removeFromLeft (4);
 
-    const auto labelHeight = 27.0f;
+    const auto labelHeight = 18.0f;
     const auto meterArea = bounds.toFloat().withHeight (static_cast<float> (bounds.getHeight()) - labelHeight - 3.0f);
 
     if (meterArea.getHeight() <= 0.0f || bounds.getWidth() <= 0)
@@ -253,12 +246,11 @@ void MeterStripComponent::paint (juce::Graphics& g)
 
         auto labelArea = cellArea.withY (barArea.getBottom() + 3.0f).withHeight (labelHeight);
         g.setColour (clipCount > 0 ? juce::Colour (0xffff9a9a) : juce::Colours::white.withAlpha (0.74f));
-        g.setFont (juce::FontOptions (cell == sourceChannels ? 7.2f : 8.5f,
-                                      juce::Font::plain));
+        g.setFont (juce::FontOptions (8.5f, juce::Font::plain));
         g.drawFittedText (labelForCell (latestSnapshot, cell),
                           labelArea.toNearestInt(),
                           juce::Justification::centred,
-                          cell == sourceChannels ? 3 : 1);
+                          1);
     }
 
     if (latestSnapshot.nonFiniteCount > 0)

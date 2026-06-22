@@ -27,6 +27,8 @@ Current implementation status:
 - `Source/ui/PlaybackPreparation.*` can convert valid source facts into prepared playback value-state outside the audio callback, decode selected sources into memory on the background path, discover read-only sidecar metadata for the selected source, own request-id preparation snapshots for preparing/completed/failed/cancelled/stale state, and record the accepted decoded-memory source handoff.
 - `Source/ui/MeterDisplayModel.*` formats compact meter summaries and graphical row labels outside the audio callback.
 - `Source/ui/MeterDisplayModel.*` also owns the display polling cadence contract for meter UI updates.
+- `Source/ui/MeterOutputSettings.*` owns persisted meter-output settings for local meter and Orbisonic telemetry source selection.
+- `Source/ui/OrbisonicSourceLaneTelemetry.*` maps timer-polled source/file meter snapshots into Orbisonic `sourceLaneMeters` frames and owns registry/shared-memory publication outside the audio callback.
 - `Source/ui/PlaybackStatusModel.*` computes playback graph policy, bit-perfect, SRC, monitor-mode, volume status, and warning strings outside the audio callback.
 - `Source/ui/MetadataSidecar.*` parses JSON/XML/YAML sidecars for read-only display outside the audio callback; app source-open workflow calls it from the background preparation lane and UI code formats only the published result.
 - `Source/ui/ValidationReport.*` formats non-realtime source/device/playback/metadata snapshots into CSV diagnostics with proof-lane labels.
@@ -40,7 +42,7 @@ Current implementation status:
 - `Source/WaveRelayAudioComponent.*` owns a UI-only command that copies the current validation report CSV to the clipboard.
 - `Source/WaveRelayAudioComponent.*` installs decoded `juce::MemoryAudioSource` instances by detaching the audio callback, clearing the old source, setting the prepared source, leaving playback stopped, and reattaching the callback.
 - Active output counts and output mode are configured outside the audio callback. The UI quiesces before active-output updates, output-mode changes, source pointer replacement, source destruction, reset, or seek mutation.
-- No UI-to-audio control handoff beyond source install, output-mode selection, output-device selection, and transport controls exists yet.
+- No UI-to-audio control handoff beyond source install, output-mode selection, output-device selection, meter-output settings, telemetry publication, and transport controls exists yet.
 
 ## Audio Thread
 
@@ -86,6 +88,7 @@ Current implementation status:
 - `PlaybackEngine` publishes latest source RMS/peak meter stats immediately after pulling the prepared source block, before output routing/gain/mono policy. The source/file meters always expose 31 visible slots, scanning readable prepared-source scratch channels CH001-CH030 plus LFE when present and publishing silence for missing source slots; Mono Monitor Out scans all readable prepared-source scratch channels. Insufficient-output paths can therefore show source activity while device outputs remain cleared.
 - Device status collection is not called from `prepareToPlay`, `getNextAudioBlock`, or `releaseResources`.
 - Meter UI formatting, graphical meter painting, and label updates are not called from `prepareToPlay`, `getNextAudioBlock`, or `releaseResources`.
+- Orbisonic telemetry registry writes, shared-memory mapping, shared-memory frame publication, and settings persistence are not called from `prepareToPlay`, `getNextAudioBlock`, or `releaseResources`.
 - Playback status computation and string formatting are not called from `prepareToPlay`, `getNextAudioBlock`, or `releaseResources`.
 - Warning aggregation and panel layout are not called from `prepareToPlay`, `getNextAudioBlock`, or `releaseResources`.
 - Validation report snapshot formatting, CSV escaping, and clipboard export are not called from `prepareToPlay`, `getNextAudioBlock`, or `releaseResources`.

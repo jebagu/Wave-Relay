@@ -46,10 +46,18 @@
               file="Source/ui/MeterDisplayModel.h"/>
         <FILE id="WvUiMeterDisplayModelCpp" name="MeterDisplayModel.cpp" compile="1" resource="0"
               file="Source/ui/MeterDisplayModel.cpp"/>
+        <FILE id="WvUiMeterOutputH" name="MeterOutputSettings.h" compile="0" resource="0"
+              file="Source/ui/MeterOutputSettings.h"/>
+        <FILE id="WvUiMeterOutputCpp" name="MeterOutputSettings.cpp" compile="1" resource="0"
+              file="Source/ui/MeterOutputSettings.cpp"/>
         <FILE id="WvUiMeterStripH" name="MeterStripComponent.h" compile="0" resource="0"
               file="Source/ui/MeterStripComponent.h"/>
         <FILE id="WvUiMeterStripCpp" name="MeterStripComponent.cpp" compile="1" resource="0"
               file="Source/ui/MeterStripComponent.cpp"/>
+        <FILE id="WvUiOrbTelemH" name="OrbisonicSourceLaneTelemetry.h" compile="0" resource="0"
+              file="Source/ui/OrbisonicSourceLaneTelemetry.h"/>
+        <FILE id="WvUiOrbTelemCpp" name="OrbisonicSourceLaneTelemetry.cpp" compile="1" resource="0"
+              file="Source/ui/OrbisonicSourceLaneTelemetry.cpp"/>
         <FILE id="WvUiPlaybackStatusModelH" name="PlaybackStatusModel.h" compile="0" resource="0"
               file="Source/ui/PlaybackStatusModel.h"/>
         <FILE id="WvUiPlaybackStatusModelCpp" name="PlaybackStatusModel.cpp" compile="1" resource="0"
